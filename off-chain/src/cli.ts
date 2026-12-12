@@ -1,127 +1,87 @@
-import { getBundledValidators, hasBundledBlueprint } from "./contract.js";
-import { createGiftCardContractFromEnv, loadEnv, topupOnDevnet } from "./node.js";
+import { MeshWallet, resolvePaymentKeyHash } from "@meshsdk/core";
 
-// Runnable entry point for `just dev` / `npm start` and the `create` / `redeem`
-// commands. It submits real transactions when the blueprint is bundled and the
-// required environment variables are present, and degrades to guidance
-// otherwise. The blueprint is bundled from ../blueprint/plutus.json before this
-// runs (the npm "pre" hooks call scripts/bundle-blueprint.mjs).
-//
-//   npm start                       # status: blueprint + env readiness
-//   npx tsx src/cli.ts create <name> <lovelace>
-//   npx tsx src/cli.ts redeem <createTxHash>
+import {
+  getBundledValidators,
+  hasBundledBlueprint,
+  NineElevenContract,
+} from "./contract.js";
+import { createNineElevenContractFromEnv, loadEnv } from "./node.js";
 
-function printStatus(): void {
-  if (!hasBundledBlueprint()) {
-    console.log("No blueprint bundled.");
-    console.log(
-      "Build the on-chain component first:  just -f ../on-chain/Justfile build",
-    );
+const [, , command] = process.argv;
+
+async function main() {
+  if (command === "gen-wallet") {
+    const brewed = MeshWallet.brew();
+    const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
+    const wallet = new MeshWallet({
+      networkId: 0,
+      key: { type: "mnemonic", words },
+    });
+    await wallet.init();
+    const address = await wallet.getChangeAddress();
+    const vkh = resolvePaymentKeyHash(address);
+    console.log(JSON.stringify({ address, paymentKeyHash: vkh, mnemonic: words.join(" ") }, null, 2));
     return;
   }
 
-  const { giftCard, redeem } = getBundledValidators();
-  console.log("Bundled on-chain blueprint:");
-  console.log(`  gift_card (mint):  ${giftCard.length} hex chars`);
-  console.log(`  redeem    (spend): ${redeem.length} hex chars`);
-  console.log("");
-
-  const env = loadEnv();
-  if (env.ok) {
-    console.log("Environment ready.");
-    console.log("Run a transaction:");
-    console.log("  npx tsx src/cli.ts create <tokenName> <lovelace>");
-    console.log("  npx tsx src/cli.ts redeem <createTxHash>");
-  } else {
-    console.log("To submit transactions, set the following (see .env.example):");
-    for (const key of env.missing) console.log(`  - ${key}`);
+  console.log("9eleven Off-Chain SDK Status");
+  console.log(`  Blueprint bundled: ${hasBundledBlueprint() ? "yes" : "no"}`);
+  if (hasBundledBlueprint()) {
+    const v = getBundledValidators();
+    const previewContract = new NineElevenContract({
+      provider: undefined as never,
+      wallet: undefined as never,
+      network: "preprod",
+    });
+    const vesting = previewContract.getRecoveryVestingScript();
+    console.log(`  emergency_vault:   ${v.emergencyVaultMint.length} hex chars`);
+    console.log(`  protocol_settings: ${v.protocolSettingsMint.length} hex chars`);
+    console.log(`  recovery_vesting:  ${vesting.address} (hash: ${vesting.hash})`);
   }
-}
 
-function requireEnv() {
-  if (!hasBundledBlueprint()) {
-    throw new Error(
-      "No blueprint bundled. Build on-chain first: " +
-        "just -f ../on-chain/Justfile build",
+  const envRes = loadEnv();
+  if (!envRes.ok) {
+    console.log(`  Chain env:         not configured (missing: ${envRes.missing.join(", ")})`);
+    return;
+  }
+
+  if (command === "deploy-preprod") {
+    const { contract, wallet } = await createNineElevenContractFromEnv({
+      env: envRes.env,
+    });
+    const address = await wallet.getChangeAddress();
+    const ownerVkh = resolvePaymentKeyHash(address);
+    console.log(`  Deploying 9eleven demo vault from ${address} on ${envRes.env.network}...`);
+    const { built, seedUtxo, scripts } = await contract.createVault({
+      depositLovelace: 5_000_000n,
+      guardians: [ownerVkh],
+      guardianThreshold: 1,
+      beneficiaryAddress: address,
+      heartbeatIntervalMs: 86_400_000,
+      recoveryVestingDurationMs: 3_600_000,
+    });
+    await built.sign();
+    const txHash = await built.submit();
+    console.log(
+      JSON.stringify(
+        {
+          network: envRes.env.network,
+          txHash,
+          seedUtxo,
+          vaultAddress: scripts.vaultAddress,
+          vaultPolicyId: scripts.policyId,
+          vaultNftUnit: scripts.vaultNftUnit,
+          recoveryVestingAddress: scripts.vestingAddress,
+          recoveryVestingHash: scripts.vestingScriptHash,
+        },
+        null,
+        2,
+      ),
     );
-  }
-  const env = loadEnv();
-  if (!env.ok) {
-    throw new Error(
-      `Missing required configuration: ${env.missing.join(", ")}. ` +
-        "See .env.example.",
-    );
-  }
-  return env.env;
-}
-
-async function create(tokenName: string, lovelace: string): Promise<void> {
-  const env = requireEnv();
-  const { contract, wallet, provider } = await createGiftCardContractFromEnv({ env });
-
-  // On a local devnet, top the wallet up from the faucet so a fresh wallet has
-  // funds + collateral. Amount is in ADA. No-op (and not needed) on Blockfrost.
-  const address = await wallet.getChangeAddress();
-  const topped = await topupOnDevnet(provider, address, "10000"); // 10,000 ADA
-  if (topped) console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
-
-  const built = await contract.createGiftCard(tokenName, { lovelace: BigInt(lovelace) });
-  await built.sign(); // the wallet signs
-  await built.submit();
-  const { txHash } = built;
-
-  console.log(`Gift card "${tokenName}" created.`);
-  console.log(`  tx: ${txHash}`);
-  console.log("Once it is confirmed on chain, redeem it with:");
-  console.log(`  npx tsx src/cli.ts redeem ${txHash}`);
-}
-
-async function redeem(createTxHash: string): Promise<void> {
-  const env = requireEnv();
-  const { contract } = await createGiftCardContractFromEnv({ env });
-
-  const giftCardUtxo = await contract.getGiftCardUtxo(createTxHash);
-  if (giftCardUtxo === undefined) {
-    throw new Error(
-      `No gift-card UTxO (output with an inline datum) found in tx ${createTxHash}.`,
-    );
-  }
-
-  const built = await contract.redeemGiftCard(giftCardUtxo);
-  await built.sign();
-  await built.submit();
-  const { txHash } = built;
-
-  console.log("Gift card redeemed; assets released to your wallet.");
-  console.log(`  tx: ${txHash}`);
-}
-
-async function main(): Promise<void> {
-  const [command, ...args] = process.argv.slice(2);
-
-  switch (command) {
-    case undefined:
-    case "status":
-      printStatus();
-      break;
-    case "create":
-      if (args.length < 2) {
-        throw new Error("usage: create <tokenName> <lovelace>");
-      }
-      await create(args[0]!, args[1]!);
-      break;
-    case "redeem":
-      if (args.length < 1) {
-        throw new Error("usage: redeem <createTxHash>");
-      }
-      await redeem(args[0]!);
-      break;
-    default:
-      throw new Error(`Unknown command "${command}". Use: status | create | redeem`);
   }
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(err);
   process.exit(1);
 });

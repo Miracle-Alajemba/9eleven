@@ -2,49 +2,57 @@ import { describe, expect, it } from "vitest";
 
 import {
   getBundledValidators,
-  GiftCardContract,
   hasBundledBlueprint,
+  NineElevenContract,
+  VAULT_NFT_NAME_HEX,
 } from "./contract.js";
 
-// The blueprint is bundled before tests run (the npm "pretest" hook calls
-// scripts/bundle-blueprint.mjs), so these run only once the on-chain component
-// has been built. They need no wallet or network — script parameterisation and
-// address derivation are pure.
 const bundled = hasBundledBlueprint();
 
-// A throwaway seed UTxO — script derivation is pure, so any well-formed
-// reference works for an offline test.
 const SEED_UTXO = {
   txHash: "0000000000000000000000000000000000000000000000000000000000000000",
   outputIndex: 0,
 };
 
-describe("GiftCard off-chain", () => {
-  it.runIf(bundled)("bundles both validators from the blueprint", () => {
-    const { giftCard, redeem } = getBundledValidators();
-    expect(giftCard.length).toBeGreaterThan(0);
-    expect(redeem.length).toBeGreaterThan(0);
-  });
+const SAMPLE_VKH = "11111111111111111111111111111111111111111111111111111111";
+
+describe("9eleven off-chain SDK", () => {
+  it.runIf(bundled)(
+    "bundles emergency_vault, recovery_vesting, and protocol_settings validators",
+    () => {
+      const v = getBundledValidators();
+      expect(v.emergencyVaultMint.length).toBeGreaterThan(0);
+      expect(v.emergencyVaultSpend.length).toBeGreaterThan(0);
+      expect(v.recoveryVestingSpend.length).toBeGreaterThan(0);
+      expect(v.protocolSettingsMint.length).toBeGreaterThan(0);
+      expect(v.protocolSettingsSpend.length).toBeGreaterThan(0);
+    },
+  );
 
   it.runIf(bundled)(
-    "derives a policy id and redeem address from the bundled blueprint",
+    "derives deterministic preprod addresses and policy IDs for all 3 validators",
     () => {
-      // No validators passed — the contract uses the bundled blueprint.
-      const contract = new GiftCardContract({
-        // Pure derivation does not touch these; cast for the offline test.
+      const contract = new NineElevenContract({
         provider: undefined as never,
         wallet: undefined as never,
-        network: "preview",
+        network: "preprod",
       });
 
-      const scripts = contract.getScripts("hello world", SEED_UTXO);
-
-      // Policy id is a 28-byte blake2b-224 hash → 56 hex chars.
+      const scripts = contract.getVaultScripts(SEED_UTXO);
       expect(scripts.policyId).toMatch(/^[0-9a-f]{56}$/);
-      // Preview/preprod script addresses are bech32 with the `addr_test` HRP.
-      expect(scripts.redeemAddress.startsWith("addr_test")).toBe(true);
-      // The asset unit is policy id + hex token name ("hello world").
-      expect(scripts.unit).toBe(scripts.policyId + "68656c6c6f20776f726c64");
+      expect(scripts.vestingScriptHash).toMatch(/^[0-9a-f]{56}$/);
+      expect(scripts.vaultAddress.startsWith("addr_test")).toBe(true);
+      expect(scripts.vestingAddress.startsWith("addr_test")).toBe(true);
+      expect(scripts.vaultNftUnit).toBe(scripts.policyId + VAULT_NFT_NAME_HEX);
+
+      const settings = contract.getProtocolSettingsScripts(
+        SEED_UTXO,
+        SAMPLE_VKH,
+        SAMPLE_VKH,
+        86_400_000,
+      );
+      expect(settings.policyId).toMatch(/^[0-9a-f]{56}$/);
+      expect(settings.address.startsWith("addr_test")).toBe(true);
     },
   );
 });

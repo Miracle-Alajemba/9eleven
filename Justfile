@@ -33,8 +33,17 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Frontend (Vite + React Preprod dApp) ---
+build-frontend:
+    @echo '{{BOLD + CYAN}}▶ frontend · building · Vite + React{{NORMAL}}'
+    @just -f frontend/Justfile build
+
+frontend:
+    @echo '{{BOLD + CYAN}}▶ frontend · running Preprod dApp on http://localhost:3000{{NORMAL}}'
+    @just -f frontend/Justfile dev
+
 # --- Aggregate tasks ---
-build: build-on-chain build-off-chain
+build: build-on-chain build-off-chain build-frontend
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
 
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run

@@ -1,79 +1,123 @@
 import {
   applyParamsToScript,
   builtinByteString,
-  BuiltinByteString,
   BuiltTx,
+  ConStr,
+  deserializeAddress,
   deserializeDatum,
-  Integer,
+  guard,
   IFetcher,
   ISubmitter,
-  List,
+  mConStr,
   mConStr0,
   mConStr1,
+  mConStr2,
+  mConStr3,
   mint,
   NetworkInput,
   output,
   outputReference,
+  type PartEntry,
+  resolvePaymentKeyHash,
   resolveScriptHash,
   spend,
   stringToHex,
   TxBuilder,
   TxWallet,
   UTxO,
+  validity,
+  type Data,
 } from "@meshsdk/core";
 
 import { bundledBlueprint } from "./blueprint.generated.js";
 
-// Core, framework-agnostic bindings for the GiftCard contract. This module has
-// no Node-only dependencies (no `fs`), so it is safe to import in a browser
-// frontend as well as a backend. The on-chain blueprint is bundled in at build
-// time from ../blueprint/plutus.json (see scripts/bundle-blueprint.mjs), so the
-// contract always knows its validators — consumers never supply them.
-
-/** Plutus language version the on-chain validators are compiled to. */
+/** Plutus language version compiled by Aiken. */
 export const LANGUAGE_VERSION = "V3" as const;
 
-/**
- * Shape of the CIP-57 blueprint produced by the on-chain `aiken build`. Only
- * the fields this library reads are named; the index signatures tolerate the
- * many other fields a real plutus.json carries (preamble, redeemer, datum, …).
- */
+/** Canonical Vault NFT asset name ("911_VAULT") in UTF-8 and hex. */
+export const VAULT_NFT_NAME = "911_VAULT";
+export const VAULT_NFT_NAME_HEX = stringToHex(VAULT_NFT_NAME);
+
+/** Canonical Protocol Settings NFT asset name ("911_SETTINGS") in UTF-8 and hex. */
+export const SETTINGS_NFT_NAME = "911_SETTINGS";
+export const SETTINGS_NFT_NAME_HEX = stringToHex(SETTINGS_NFT_NAME);
+
+/** Default cancel buffer after vesting end_time (1 day in ms, matches on-chain). */
+export const DEFAULT_CANCEL_BUFFER_MS = 86_400_000;
+
+/** Minimum lovelace kept in a continuing vault UTxO (2 ADA). */
+export const MIN_VAULT_LOVELACE = 2_000_000n;
+
 export type Blueprint = {
-  validators: { title: string; compiledCode: string; [key: string]: unknown }[];
+  validators: {
+    title: string;
+    compiledCode: string;
+    hash?: string;
+    [key: string]: unknown;
+  }[];
   [key: string]: unknown;
 };
 
-/** The two compiled validators the GiftCard flow needs. */
-export type GiftCardValidators = {
-  /** Compiled code of the `gift_card` minting policy. */
-  giftCard: string;
-  /** Compiled code of the `redeem` spending validator. */
-  redeem: string;
+export type NineElevenValidators = {
+  emergencyVaultMint: string;
+  emergencyVaultSpend: string;
+  recoveryVestingSpend: string;
+  protocolSettingsMint: string;
+  protocolSettingsSpend: string;
 };
 
-/** A reference to the seed UTxO that parameterises a gift card. */
 export type SeedUtxo = {
   txHash: string;
   outputIndex: number;
 };
 
-/**
- * The parameterised scripts and derived identifiers for a single gift card.
- * Useful on a frontend to display the policy id / script address without
- * building a transaction.
- */
-export type GiftCardScripts = {
-  giftCardScript: string;
-  policyId: string;
-  redeemScript: string;
-  redeemAddress: string;
-  /** The full asset unit (policy id + hex token name) of the gift-card token. */
-  unit: string;
+export type CredentialData =
+  | { type: "key"; hash: string }
+  | { type: "script"; hash: string };
+
+export type VaultStatusState =
+  | { kind: "Active" }
+  | { kind: "Frozen"; frozenAt: number };
+
+export type VaultDatumState = {
+  owner: CredentialData;
+  guardians: string[];
+  guardianThreshold: number;
+  beneficiary: CredentialData;
+  heartbeatIntervalMs: number;
+  lastHeartbeatMs: number;
+  recoveryVestingDurationMs: number;
+  status: VaultStatusState;
 };
 
-// Aiken prefixes validator titles with their module name, e.g.
-// "giftcard.gift_card.mint". We match on the "<validator>.<purpose>" suffix so
-// the lookup is independent of the module (file) name.
+export type VestingDatumState = {
+  beneficiary: CredentialData;
+  locker: CredentialData;
+  lovelaceTotal: bigint;
+  startTimeMs: number;
+  endTimeMs: number;
+  recoveryTimeMs: number;
+};
+
+export type VaultScripts = {
+  vaultScript: string;
+  policyId: string;
+  vaultAddress: string;
+  vaultNftUnit: string;
+  vestingScript: string;
+  vestingScriptHash: string;
+  vestingAddress: string;
+};
+
+export type NineElevenProvider = IFetcher & ISubmitter;
+
+export type NineElevenContractInput = {
+  provider: NineElevenProvider;
+  network: NetworkInput;
+  wallet: TxWallet;
+  blueprint?: Blueprint;
+};
+
 export function findValidator(blueprint: Blueprint, suffix: string): string {
   const validator = blueprint.validators.find(
     (v) => v.title === suffix || v.title.endsWith(`.${suffix}`),
@@ -87,214 +131,610 @@ export function findValidator(blueprint: Blueprint, suffix: string): string {
   return validator.compiledCode;
 }
 
-/** Pull the gift_card (mint) and redeem (spend) validators out of a blueprint. */
-export function getGiftCardValidators(blueprint: Blueprint): GiftCardValidators {
+export function getNineElevenValidators(
+  blueprint: Blueprint,
+): NineElevenValidators {
   return {
-    giftCard: findValidator(blueprint, "gift_card.mint"),
-    redeem: findValidator(blueprint, "redeem.spend"),
+    emergencyVaultMint: findValidator(blueprint, "emergency_vault.mint"),
+    emergencyVaultSpend: findValidator(blueprint, "emergency_vault.spend"),
+    recoveryVestingSpend: findValidator(blueprint, "recovery_vesting.spend"),
+    protocolSettingsMint: findValidator(blueprint, "protocol_settings.mint"),
+    protocolSettingsSpend: findValidator(blueprint, "protocol_settings.spend"),
   };
 }
 
-/** The blueprint inlined at build time, or null if none was bundled. */
 export { bundledBlueprint };
 
-/** Whether a blueprint was bundled into this build. */
 export function hasBundledBlueprint(): boolean {
   return bundledBlueprint !== null;
 }
 
-/**
- * The GiftCard validators bundled at build time. Throws if none was bundled —
- * build the on-chain component and run the off-chain `just build`, or pass
- * `validators` to the contract explicitly.
- */
-export function getBundledValidators(): GiftCardValidators {
+export function getBundledValidators(): NineElevenValidators {
   if (bundledBlueprint === null) {
     throw new Error(
-      "No blueprint was bundled into this build. Build the on-chain component " +
-        "(its `just build` writes ../blueprint/plutus.json), then run the " +
-        "off-chain `just build`; or pass `validators` to GiftCardContract.",
+      "No blueprint was bundled into this build. Run `just build-on-chain` first.",
     );
   }
-  return getGiftCardValidators(bundledBlueprint);
+  return getNineElevenValidators(bundledBlueprint);
 }
 
-/**
- * Where the contract reads the chain and sends transactions. Every Mesh
- * provider (BlockfrostProvider, YaciProvider, ...) is both.
- */
-export type GiftCardProvider = IFetcher & ISubmitter;
+// ==================== PLUTUS DATA ENCODERS / DECODERS =======================
 
-/**
- * The lovelace and assets to lock in a gift card, by unit (policy id + hex
- * asset name); amounts are bigint, e.g. `{ lovelace: 5_000_000n }`.
- */
-export type GiftValue = { lovelace?: bigint } & Record<string, bigint>;
+export function encodeCredential(cred: CredentialData): Data {
+  return cred.type === "key"
+    ? mConStr0([cred.hash])
+    : mConStr1([cred.hash]);
+}
 
-export type GiftCardContractInput = {
-  /**
-   * Reads chain state (UTxOs, protocol parameters, cost models) and submits.
-   * Give a MeshWallet the same provider object: its UTxO reads are cached for
-   * 10 s, and a submit through this provider clears that cache.
-   */
-  provider: GiftCardProvider;
-  /**
-   * The network transactions are built for: "preview", "preprod", "mainnet",
-   * or a devnet's `customNetwork(...)`. Every address is checked against it.
-   */
-  network: NetworkInput;
-  /**
-   * The wallet that pays, gets the change, and signs: a MeshWallet (backend)
-   * or a CIP-30 wallet API (frontend).
-   */
-  wallet: TxWallet;
+export function encodeVaultStatus(status: VaultStatusState): Data {
+  return status.kind === "Active"
+    ? mConStr0([])
+    : mConStr1([status.frozenAt]);
+}
+
+export function encodeVaultDatum(d: VaultDatumState): Data {
+  return mConStr0([
+    encodeCredential(d.owner),
+    d.guardians,
+    d.guardianThreshold,
+    encodeCredential(d.beneficiary),
+    d.heartbeatIntervalMs,
+    d.lastHeartbeatMs,
+    d.recoveryVestingDurationMs,
+    encodeVaultStatus(d.status),
+  ]);
+}
+
+export function encodeVestingDatum(v: VestingDatumState): Data {
+  return mConStr0([
+    encodeCredential(v.beneficiary),
+    encodeCredential(v.locker),
+    [mConStr0(["", "", Number(v.lovelaceTotal)])],
+    v.startTimeMs,
+    v.endTimeMs,
+    v.recoveryTimeMs,
+  ]);
+}
+
+function decodeCredential(raw: ConStr): CredentialData {
+  const hash = (raw.fields[0] as { bytes: string }).bytes;
+  return Number(raw.constructor) === 0
+    ? { type: "key", hash }
+    : { type: "script", hash };
+}
+
+export function decodeVaultDatum(plutusDataHex: string): VaultDatumState {
+  const raw = deserializeDatum<ConStr>(plutusDataHex);
+  const f = raw.fields;
+  const owner = decodeCredential(f[0] as ConStr);
+  const guardians = ((f[1] as { list: { bytes: string }[] }).list ?? []).map(
+    (g) => g.bytes,
+  );
+  const guardianThreshold = Number((f[2] as { int: number | bigint }).int);
+  const beneficiary = decodeCredential(f[3] as ConStr);
+  const heartbeatIntervalMs = Number((f[4] as { int: number | bigint }).int);
+  const lastHeartbeatMs = Number((f[5] as { int: number | bigint }).int);
+  const recoveryVestingDurationMs = Number(
+    (f[6] as { int: number | bigint }).int,
+  );
+  const statusRaw = f[7] as ConStr;
+  const status: VaultStatusState =
+    Number(statusRaw.constructor) === 0
+      ? { kind: "Active" }
+      : {
+          kind: "Frozen",
+          frozenAt: Number((statusRaw.fields[0] as { int: number | bigint }).int),
+        };
+  return {
+    owner,
+    guardians,
+    guardianThreshold,
+    beneficiary,
+    heartbeatIntervalMs,
+    lastHeartbeatMs,
+    recoveryVestingDurationMs,
+    status,
+  };
+}
+
+export function decodeVestingDatum(plutusDataHex: string): VestingDatumState {
+  const raw = deserializeDatum<ConStr>(plutusDataHex);
+  const f = raw.fields;
+  const beneficiary = decodeCredential(f[0] as ConStr);
+  const locker = decodeCredential(f[1] as ConStr);
+  const assetsList = (f[2] as { list: ConStr[] }).list ?? [];
+  const firstAsset = assetsList[0];
+  const lovelaceTotal = firstAsset
+    ? BigInt((firstAsset.fields[2] as { int: number | bigint }).int)
+    : 0n;
+  return {
+    beneficiary,
+    locker,
+    lovelaceTotal,
+    startTimeMs: Number((f[3] as { int: number | bigint }).int),
+    endTimeMs: Number((f[4] as { int: number | bigint }).int),
+    recoveryTimeMs: Number((f[5] as { int: number | bigint }).int),
+  };
+}
+
+export function getUtxoLovelace(utxo: UTxO): bigint {
+  const entry = utxo.output.amount.find((a) => a.unit === "lovelace");
+  return entry ? BigInt(entry.quantity) : 0n;
+}
+
+// ==================== NINE ELEVEN CONTRACT SDK ==============================
+
+export type CreateVaultParams = {
+  /** Initial lovelace to deposit into the emergency vault (minimum 2 ADA). */
+  depositLovelace: bigint;
+  /** Distinct guardian payment key hashes (56-char hex). */
+  guardians: string[];
+  /** Number of distinct guardians required for unfreeze & frozen rescue. */
+  guardianThreshold: number;
+  /** Recovery beneficiary address (bech32) or payment key hash. */
+  beneficiaryAddress: string;
+  /** Maximum ms between owner heartbeats before Dead-Man's Switch triggers. */
+  heartbeatIntervalMs: number;
+  /** Linear vesting duration (ms) applied to rescued funds. */
+  recoveryVestingDurationMs: number;
+  /** Current POSIX timestamp in ms (recorded as initial `last_heartbeat`). */
+  nowMs?: number;
 };
 
-export class GiftCardContract {
-  private readonly provider: GiftCardProvider;
+export class NineElevenContract {
+  private readonly provider: NineElevenProvider;
   private readonly wallet: TxWallet;
   private readonly builder: TxBuilder;
-  private readonly giftCardCompiledCode: string;
-  private readonly redeemCompiledCode: string;
+  private readonly validators: NineElevenValidators;
 
-  constructor(input: GiftCardContractInput) {
+  constructor(input: NineElevenContractInput) {
     this.provider = input.provider;
     this.wallet = input.wallet;
-    // One builder builds every transaction. It reads protocol parameters and
-    // cost models from the provider, and works out the scripts' execution
-    // units with Mesh's local evaluator: no provider evaluation endpoint needed.
-    this.builder = new TxBuilder({ network: input.network, provider: input.provider });
-    const validators = getBundledValidators();
-    this.giftCardCompiledCode = validators.giftCard;
-    this.redeemCompiledCode = validators.redeem;
+    this.builder = new TxBuilder({
+      network: input.network,
+      provider: input.provider,
+    });
+    this.validators = input.blueprint
+      ? getNineElevenValidators(input.blueprint)
+      : getBundledValidators();
   }
 
-  /** Apply the (token name, seed UTxO) parameters to the one-shot mint policy. */
-  private giftCardCbor(
-    tokenNameHex: string,
-    utxoTxHash: string,
-    utxoTxId: number,
-  ): string {
-    return applyParamsToScript(
-      this.giftCardCompiledCode,
-      [builtinByteString(tokenNameHex), outputReference(utxoTxHash, utxoTxId)],
+  /** Unparameterized `recovery_vesting` script (ContractsLibrary Linear Vesting). */
+  getRecoveryVestingScript(): {
+    code: string;
+    hash: string;
+    address: string;
+  } {
+    const code = this.validators.recoveryVestingSpend;
+    const address = this.builder.scriptAddress({
+      code,
+      version: LANGUAGE_VERSION,
+    });
+    const hash = deserializeAddress(address).scriptHash;
+    return { code, hash, address };
+  }
+
+  /** Derive the parameterized `emergency_vault` script, policyId, and addresses. */
+  getVaultScripts(seedUtxo: SeedUtxo): VaultScripts {
+    const vesting = this.getRecoveryVestingScript();
+    const vaultScript = applyParamsToScript(
+      this.validators.emergencyVaultMint,
+      [
+        outputReference(seedUtxo.txHash, seedUtxo.outputIndex),
+        builtinByteString(vesting.hash),
+      ],
       "JSON",
     );
-  }
-
-  /** Apply the (token name, policy id) parameters to the redeem spend script. */
-  private redeemCbor(tokenNameHex: string, policyId: string): string {
-    return applyParamsToScript(this.redeemCompiledCode, [tokenNameHex, policyId]);
-  }
-
-  /**
-   * Derive the parameterised scripts, policy id, and redeem address for a gift
-   * card seeded by `seedUtxo`. Pure: no wallet or network access, so it is safe
-   * to call from a frontend to preview an address.
-   */
-  getScripts(tokenName: string, seedUtxo: SeedUtxo): GiftCardScripts {
-    const tokenNameHex = stringToHex(tokenName);
-    const giftCardScript = this.giftCardCbor(
-      tokenNameHex,
-      seedUtxo.txHash,
-      seedUtxo.outputIndex,
-    );
-    const policyId = resolveScriptHash(giftCardScript, LANGUAGE_VERSION);
-    const redeemScript = this.redeemCbor(tokenNameHex, policyId);
+    const policyId = resolveScriptHash(vaultScript, LANGUAGE_VERSION);
+    const vaultAddress = this.builder.scriptAddress({
+      code: vaultScript,
+      version: LANGUAGE_VERSION,
+    });
     return {
-      giftCardScript,
+      vaultScript,
       policyId,
-      redeemScript,
-      redeemAddress: this.builder.scriptAddress({
-        code: redeemScript,
-        version: LANGUAGE_VERSION,
-      }),
-      unit: policyId + tokenNameHex,
+      vaultAddress,
+      vaultNftUnit: policyId + VAULT_NFT_NAME_HEX,
+      vestingScript: vesting.code,
+      vestingScriptHash: vesting.hash,
+      vestingAddress: vesting.address,
+    };
+  }
+
+  /** Derive the parameterized `protocol_settings` script (ContractsLibrary Settings). */
+  getProtocolSettingsScripts(
+    seedUtxo: SeedUtxo,
+    proposeAuthVkh: string,
+    applyAuthVkh: string,
+    applyDelayMs: number,
+  ): { script: string; policyId: string; address: string; nftUnit: string } {
+    const script = applyParamsToScript(
+      this.validators.protocolSettingsMint,
+      [
+        outputReference(seedUtxo.txHash, seedUtxo.outputIndex),
+        { constructor: 0, fields: [builtinByteString(proposeAuthVkh)] },
+        { constructor: 0, fields: [builtinByteString(applyAuthVkh)] },
+        { int: applyDelayMs },
+      ],
+      "JSON",
+    );
+    const policyId = resolveScriptHash(script, LANGUAGE_VERSION);
+    const address = this.builder.scriptAddress({
+      code: script,
+      version: LANGUAGE_VERSION,
+    });
+    return {
+      script,
+      policyId,
+      address,
+      nftUnit: policyId + SETTINGS_NFT_NAME_HEX,
     };
   }
 
   /**
-   * Build a transaction that mints a unique gift-card token and locks
-   * `giftValue` at the redeem script address. Returns the built, UNSIGNED
-   * transaction: `await built.sign()` then `await built.submit()` (the wallet
-   * signs), or hand `built.tx` to your own signer.
+   * Create a new 9eleven Emergency Vault:
+   * Consumes a seed UTxO, mints 1 one-shot `911_VAULT` NFT, and locks initial
+   * ADA with an inline `VaultDatum` at the vault script address.
    */
-  createGiftCard = async (
-    tokenName: string,
-    giftValue: GiftValue,
-  ): Promise<BuiltTx> => {
-    // The one-shot policy is parameterised by a UTxO the transaction spends,
-    // so the token can never be minted again: take one of the wallet's.
-    const { utxos } = await this.builder.readPayer(this.wallet);
+  createVault = async (
+    params: CreateVaultParams,
+  ): Promise<{ built: BuiltTx; seedUtxo: SeedUtxo; scripts: VaultScripts }> => {
+    const { utxos, changeAddress } = await this.builder.readPayer(this.wallet);
     const seed = utxos[0];
-    if (seed === undefined) throw new Error("No UTxOs found in wallet");
-    const tokenNameHex = stringToHex(tokenName);
-    const { giftCardScript, redeemAddress, unit } = this.getScripts(tokenName, seed);
+    if (!seed) throw new Error("No UTxOs found in wallet to seed the vault");
 
-    return this.builder.build(
+    const ownerVkh = resolvePaymentKeyHash(changeAddress);
+    const beneficiaryVkh = params.beneficiaryAddress.startsWith("addr")
+      ? resolvePaymentKeyHash(params.beneficiaryAddress)
+      : params.beneficiaryAddress;
+
+    const seedUtxo: SeedUtxo = {
+      txHash: seed.txHash,
+      outputIndex: seed.outputIndex,
+    };
+    const scripts = this.getVaultScripts(seedUtxo);
+    const nowMs = params.nowMs ?? Date.now();
+
+    const datum: VaultDatumState = {
+      owner: { type: "key", hash: ownerVkh },
+      guardians: params.guardians,
+      guardianThreshold: params.guardianThreshold,
+      beneficiary: { type: "key", hash: beneficiaryVkh },
+      heartbeatIntervalMs: params.heartbeatIntervalMs,
+      lastHeartbeatMs: nowMs,
+      recoveryVestingDurationMs: params.recoveryVestingDurationMs,
+      status: { kind: "Active" },
+    };
+
+    const built = await this.builder.build(
       [
         spend.pubKey({ utxo: seed, label: "seed" }),
         mint.plutus({
-          script: { code: giftCardScript, version: LANGUAGE_VERSION },
-          redeemer: { data: mConStr0([]) },
-          assets: { [tokenNameHex]: 1n },
+          script: { code: scripts.vaultScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr0([0]) },
+          assets: { [VAULT_NFT_NAME_HEX]: 1n },
         }),
         output({
-          address: redeemAddress,
-          value: { ...giftValue, [unit]: 1n },
-          // The redeem side re-derives the scripts from this datum.
-          datum: {
-            type: "inline",
-            data: [seed.txHash, seed.outputIndex, tokenNameHex],
+          address: scripts.vaultAddress,
+          value: {
+            lovelace: params.depositLovelace,
+            [scripts.vaultNftUnit]: 1n,
           },
-          label: "giftCard",
+          datum: { type: "inline", data: encodeVaultDatum(datum) },
+          label: "vault",
         }),
       ],
       { payer: this.wallet },
     );
+
+    return { built, seedUtxo, scripts };
   };
 
   /**
-   * Build a transaction that burns a gift-card token and releases the locked
-   * assets to the wallet. `giftCardUtxo` is the UTxO sitting at the redeem
-   * script address (see `getGiftCardUtxo`). Returns the built, UNSIGNED
-   * transaction, as `createGiftCard` does.
+   * Owner Heartbeat Check-in: proves liveness, updates `last_heartbeat`, and
+   * optionally tops up the vault balance.
    */
-  redeemGiftCard = async (giftCardUtxo: UTxO): Promise<BuiltTx> => {
-    const inlineDatum = deserializeDatum<List>(
-      giftCardUtxo.output.plutusData!,
-    ).list;
-    const paramTxHash = (inlineDatum[0] as BuiltinByteString).bytes;
-    const paramTxId = Number((inlineDatum[1] as Integer).int);
-    const tokenNameHex = (inlineDatum[2] as BuiltinByteString).bytes;
-
-    const giftCardScript = this.giftCardCbor(tokenNameHex, paramTxHash, paramTxId);
-    const policyId = resolveScriptHash(giftCardScript, LANGUAGE_VERSION);
-    const redeemScript = this.redeemCbor(tokenNameHex, policyId);
+  heartbeat = async (
+    vaultUtxo: UTxO,
+    seedUtxo: SeedUtxo,
+    nowMs: number,
+    topUpLovelace = 0n,
+  ): Promise<BuiltTx> => {
+    const scripts = this.getVaultScripts(seedUtxo);
+    const datum = decodeVaultDatum(vaultUtxo.output.plutusData!);
+    const currentLovelace = getUtxoLovelace(vaultUtxo);
+    const updatedDatum: VaultDatumState = {
+      ...datum,
+      lastHeartbeatMs: nowMs,
+    };
 
     return this.builder.build(
       [
         spend.plutus({
-          utxo: giftCardUtxo,
-          script: { code: redeemScript, version: LANGUAGE_VERSION },
-          redeemer: { data: "" },
-          label: "giftCard",
+          utxo: vaultUtxo,
+          script: { code: scripts.vaultScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr0([0]) },
+          label: "vaultIn",
         }),
-        mint.plutus({
-          script: { code: giftCardScript, version: LANGUAGE_VERSION },
-          redeemer: { data: mConStr1([]) },
-          assets: { [tokenNameHex]: -1n },
+        output({
+          address: scripts.vaultAddress,
+          value: {
+            lovelace: currentLovelace + topUpLovelace,
+            [scripts.vaultNftUnit]: 1n,
+          },
+          datum: { type: "inline", data: encodeVaultDatum(updatedDatum) },
+          label: "vaultOut",
         }),
+        guard.pubKey({ keyHash: datum.owner.hash }),
+        validity({ from: nowMs, until: nowMs + 300_000 }),
       ],
       { payer: this.wallet },
     );
   };
 
   /**
-   * Find the gift-card UTxO produced by a `createGiftCard` transaction: the
-   * output carrying an inline datum (the one locked at the redeem address).
+   * Owner normal withdrawal while vault is `Active`.
    */
-  getGiftCardUtxo = async (txHash: string): Promise<UTxO | undefined> => {
+  withdraw = async (
+    vaultUtxo: UTxO,
+    seedUtxo: SeedUtxo,
+    withdrawLovelace: bigint,
+  ): Promise<BuiltTx> => {
+    const scripts = this.getVaultScripts(seedUtxo);
+    const datum = decodeVaultDatum(vaultUtxo.output.plutusData!);
+    const currentLovelace = getUtxoLovelace(vaultUtxo);
+    const remaining = currentLovelace - withdrawLovelace;
+    if (remaining < MIN_VAULT_LOVELACE) {
+      throw new Error(
+        `Remaining vault balance (${remaining}) must be at least ${MIN_VAULT_LOVELACE} lovelace`,
+      );
+    }
+
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: vaultUtxo,
+          script: { code: scripts.vaultScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr1([0]) },
+          label: "vaultIn",
+        }),
+        output({
+          address: scripts.vaultAddress,
+          value: {
+            lovelace: remaining,
+            [scripts.vaultNftUnit]: 1n,
+          },
+          datum: { type: "inline", data: encodeVaultDatum(datum) },
+          label: "vaultOut",
+        }),
+        guard.pubKey({ keyHash: datum.owner.hash }),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /**
+   * Trigger 911 Emergency Freeze (Circuit-Breaker):
+   * Any single guardian (1-of-N) OR the owner freezes the vault immediately.
+   * 100% of vault funds remain locked on-chain.
+   */
+  trigger911Freeze = async (
+    vaultUtxo: UTxO,
+    seedUtxo: SeedUtxo,
+    nowMs: number,
+    signerVkh: string,
+  ): Promise<BuiltTx> => {
+    const scripts = this.getVaultScripts(seedUtxo);
+    const datum = decodeVaultDatum(vaultUtxo.output.plutusData!);
+    const currentLovelace = getUtxoLovelace(vaultUtxo);
+    const frozenDatum: VaultDatumState = {
+      ...datum,
+      status: { kind: "Frozen", frozenAt: nowMs },
+    };
+
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: vaultUtxo,
+          script: { code: scripts.vaultScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr2([0]) },
+          label: "vaultIn",
+        }),
+        output({
+          address: scripts.vaultAddress,
+          value: {
+            lovelace: currentLovelace,
+            [scripts.vaultNftUnit]: 1n,
+          },
+          datum: { type: "inline", data: encodeVaultDatum(frozenDatum) },
+          label: "vaultOut",
+        }),
+        guard.pubKey({ keyHash: signerVkh }),
+        validity({ from: nowMs, until: nowMs + 300_000 }),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /**
+   * Unfreeze a Frozen vault: requires owner + guardian_threshold distinct guardians.
+   */
+  unfreeze = async (
+    vaultUtxo: UTxO,
+    seedUtxo: SeedUtxo,
+    nowMs: number,
+    guardianSigners: string[],
+  ): Promise<BuiltTx> => {
+    const scripts = this.getVaultScripts(seedUtxo);
+    const datum = decodeVaultDatum(vaultUtxo.output.plutusData!);
+    const currentLovelace = getUtxoLovelace(vaultUtxo);
+    const activeDatum: VaultDatumState = {
+      ...datum,
+      lastHeartbeatMs: nowMs,
+      status: { kind: "Active" },
+    };
+
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: vaultUtxo,
+          script: { code: scripts.vaultScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr3([0]) },
+          label: "vaultIn",
+        }),
+        output({
+          address: scripts.vaultAddress,
+          value: {
+            lovelace: currentLovelace,
+            [scripts.vaultNftUnit]: 1n,
+          },
+          datum: { type: "inline", data: encodeVaultDatum(activeDatum) },
+          label: "vaultOut",
+        }),
+        guard.pubKey({ keyHash: datum.owner.hash }),
+        ...guardianSigners.map((keyHash) => guard.pubKey({ keyHash })),
+        validity({ from: nowMs, until: nowMs + 300_000 }),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /**
+   * Execute 911 Rescue: burns the Vault NFT and locks rescued ADA into
+   * `recovery_vesting` (`ContractsLibrary` Linear Vesting) with inline `VestingDatum`.
+   */
+  executeRescue = async (
+    vaultUtxo: UTxO,
+    seedUtxo: SeedUtxo,
+    nowMs: number,
+    signerVkhs: string[],
+  ): Promise<BuiltTx> => {
+    const scripts = this.getVaultScripts(seedUtxo);
+    const datum = decodeVaultDatum(vaultUtxo.output.plutusData!);
+    const rescuedLovelace = getUtxoLovelace(vaultUtxo);
+
+    const startTimeMs = nowMs + 1_000;
+    const endTimeMs = startTimeMs + datum.recoveryVestingDurationMs;
+    const vestingDatum: VestingDatumState = {
+      beneficiary: datum.beneficiary,
+      locker: datum.owner,
+      lovelaceTotal: rescuedLovelace,
+      startTimeMs,
+      endTimeMs,
+      recoveryTimeMs: endTimeMs + DEFAULT_CANCEL_BUFFER_MS,
+    };
+
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: vaultUtxo,
+          script: { code: scripts.vaultScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr(4, [0]) },
+          label: "vaultIn",
+        }),
+        mint.plutus({
+          script: { code: scripts.vaultScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr1([]) },
+          assets: { [VAULT_NFT_NAME_HEX]: -1n },
+        }),
+        output({
+          address: scripts.vestingAddress,
+          value: { lovelace: rescuedLovelace },
+          datum: { type: "inline", data: encodeVestingDatum(vestingDatum) },
+          label: "recoveryVesting",
+        }),
+        ...signerVkhs.map((keyHash) => guard.pubKey({ keyHash })),
+        validity({ from: nowMs, until: nowMs + 300_000 }),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /**
+   * Claim vested ADA from `recovery_vesting` (ContractsLibrary Linear Vesting).
+   * If `nowMs >= endTimeMs`, claims 100% with no continuation output needed;
+   * otherwise preserves the unvested remainder in a clean continuing output.
+   */
+  claimRecoveryVesting = async (
+    vestingUtxo: UTxO,
+    nowMs: number,
+  ): Promise<BuiltTx> => {
+    const vesting = this.getRecoveryVestingScript();
+    const vDatum = decodeVestingDatum(vestingUtxo.output.plutusData!);
+    const currentLovelace = getUtxoLovelace(vestingUtxo);
+
+    const vested =
+      nowMs <= vDatum.startTimeMs
+        ? 0n
+        : nowMs >= vDatum.endTimeMs
+          ? vDatum.lovelaceTotal
+          : (vDatum.lovelaceTotal * BigInt(nowMs - vDatum.startTimeMs)) /
+            BigInt(vDatum.endTimeMs - vDatum.startTimeMs);
+
+    const requiredRemainder = vDatum.lovelaceTotal - vested;
+    const actions: PartEntry[] = [
+      spend.plutus({
+        utxo: vestingUtxo,
+        script: { code: vesting.code, version: LANGUAGE_VERSION },
+        redeemer: { data: mConStr0([]) },
+        label: "vestingIn",
+      }),
+    ];
+
+    if (nowMs < vDatum.endTimeMs) {
+      const contLovelace =
+        requiredRemainder > MIN_VAULT_LOVELACE
+          ? requiredRemainder
+          : MIN_VAULT_LOVELACE;
+      if (contLovelace >= currentLovelace) {
+        throw new Error("Nothing claimable yet (vested amount below min-ADA)");
+      }
+      actions.push(
+        output({
+          address: vestingUtxo.output.address,
+          value: { lovelace: contLovelace },
+          datum: { type: "inline", data: encodeVestingDatum(vDatum) },
+          label: "vestingCont",
+        }),
+      );
+    }
+
+    actions.push(
+      guard.pubKey({ keyHash: vDatum.beneficiary.hash }),
+      validity({ from: nowMs, until: nowMs + 300_000 }),
+    );
+
+    return this.builder.build(actions, { payer: this.wallet });
+  };
+
+  /**
+   * Cleanly close an `Active` vault and burn its `911_VAULT` NFT.
+   */
+  closeVault = async (vaultUtxo: UTxO, seedUtxo: SeedUtxo): Promise<BuiltTx> => {
+    const scripts = this.getVaultScripts(seedUtxo);
+    const datum = decodeVaultDatum(vaultUtxo.output.plutusData!);
+
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: vaultUtxo,
+          script: { code: scripts.vaultScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr(5, []) },
+          label: "vaultIn",
+        }),
+        mint.plutus({
+          script: { code: scripts.vaultScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr1([]) },
+          assets: { [VAULT_NFT_NAME_HEX]: -1n },
+        }),
+        guard.pubKey({ keyHash: datum.owner.hash }),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /** Find the script UTxO carrying an inline datum from a confirmed tx. */
+  getScriptUtxo = async (txHash: string): Promise<UTxO | undefined> => {
     const utxos = await this.provider.fetchUTxOs(txHash);
     return utxos.find((u) => u.output.plutusData !== undefined);
   };
