@@ -297,108 +297,136 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-[#0F172A] transition-colors duration-200 dark:bg-[#0B0E14] dark:text-slate-100">
-      {/* Redesigned 3-Zone Architectural Floating Navbar */}
-      <div className="sticky top-0 z-30 px-4 pt-3 sm:px-6">
-        <header className="mx-auto grid h-14 max-w-5xl grid-cols-[auto_1fr_auto] items-center gap-4 rounded-2xl border border-slate-200/90 bg-white/85 px-4 shadow-[0_8px_30px_-16px_rgba(15,23,42,0.12)] backdrop-blur-xl dark:border-white/10 dark:bg-[#101521]/85 dark:shadow-[0_12px_36px_-14px_rgba(0,0,0,0.7)]">
-          {/* Left: Brand */}
-          <button
-            onClick={() => {
-              setTab("overview");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className="flex items-center gap-2.5 text-left"
-          >
-            <NineElevenLogo size={26} />
-            <span className="font-display text-[17px] font-extrabold tracking-[-0.04em] text-slate-900 dark:text-white">
-              9eleven
-            </span>
-          </button>
-
-          {/* Center: Segmented Pill Nav */}
-          <nav className="flex justify-center">
-            <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 dark:border-white/10 dark:bg-white/[0.04]">
-              {(
-                [
-                  { id: "overview", label: "Overview" },
-                  { id: "vault", label: "Vault" },
-                  { id: "contracts", label: "Contracts" },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setTab(item.id);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition sm:px-3.5 ${
-                    tab === item.id
-                      ? "bg-slate-900 text-white shadow-xs dark:bg-white dark:text-slate-950"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </nav>
-
-          {/* Right: Theme + Preprod + Wallet */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+    <div className="min-h-screen overflow-x-clip bg-[#F8F9FB] text-[#0F172A] transition-colors duration-200 dark:bg-[#0B0E14] dark:text-slate-100">
+      {/* Redesigned Responsive 3-Zone Floating Navbar */}
+      <div className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+        <header className="mx-auto max-w-5xl rounded-2xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 shadow-[0_8px_30px_-16px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:px-4 dark:border-white/10 dark:bg-[#101521]/90 dark:shadow-[0_12px_36px_-14px_rgba(0,0,0,0.7)]">
+          <div className="flex items-center justify-between gap-2 md:grid md:grid-cols-[auto_1fr_auto] md:gap-4">
+            {/* Left: Brand */}
             <button
-              onClick={handleToggleTheme}
-              aria-label="Toggle theme"
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white"
+              onClick={() => {
+                setTab("overview");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="flex shrink-0 items-center gap-2 text-left"
             >
-              {theme === "light" ? (
-                <Moon className="h-3.5 w-3.5" />
-              ) : (
-                <Sun className="h-3.5 w-3.5" />
-              )}
+              <NineElevenLogo size={26} />
+              <span className="font-display text-[16px] font-extrabold tracking-[-0.04em] text-slate-900 sm:text-[17px] dark:text-white">
+                9eleven
+              </span>
             </button>
 
-            <button
-              onClick={() => setShowKeyModal(true)}
-              className="hidden items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 sm:flex dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-white/20"
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  blockInfo ? "bg-emerald-500" : "bg-amber-400"
-                }`}
-              />
-              <span>{blockInfo ? `#${blockInfo.height}` : "Preprod"}</span>
-              <SlidersHorizontal className="h-3 w-3 text-slate-400" />
-            </button>
-
-            {connectedWallet ? (
-              <div className="flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                <span className="hidden sm:inline">{connectedWallet.name}</span>
-                <span className="font-mono text-[11px]">
-                  {shortHex(connectedWallet.changeAddressHex, 4, 3)}
-                </span>
+            {/* Center: Desktop Segmented Pill Nav */}
+            <nav className="hidden justify-center md:flex">
+              <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+                {(
+                  [
+                    { id: "overview", label: "Overview" },
+                    { id: "vault", label: "Vault" },
+                    { id: "contracts", label: "Contracts" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setTab(item.id);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className={`rounded-lg px-3.5 py-1 text-xs font-semibold transition ${
+                      tab === item.id
+                        ? "bg-slate-900 text-white shadow-xs dark:bg-white dark:text-slate-950"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
-            ) : wallets.length > 0 ? (
+            </nav>
+
+            {/* Right: Theme + Preprod + Wallet */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <button
-                onClick={() => void handleConnect(wallets[0].id)}
-                className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+                onClick={handleToggleTheme}
+                aria-label="Toggle theme"
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white"
               >
-                <Wallet className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Connect</span>
+                {theme === "light" ? (
+                  <Moon className="h-3.5 w-3.5" />
+                ) : (
+                  <Sun className="h-3.5 w-3.5" />
+                )}
               </button>
-            ) : (
+
               <button
                 onClick={() => setShowKeyModal(true)}
-                className="rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+                className="hidden items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 sm:flex dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-white/20"
               >
-                Connect
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    blockInfo ? "bg-emerald-500" : "bg-amber-400"
+                  }`}
+                />
+                <span>{blockInfo ? `#${blockInfo.height}` : "Preprod"}</span>
+                <SlidersHorizontal className="h-3 w-3 text-slate-400" />
               </button>
-            )}
+
+              {connectedWallet ? (
+                <div className="flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <span className="hidden sm:inline">{connectedWallet.name}</span>
+                  <span className="font-mono text-[11px]">
+                    {shortHex(connectedWallet.changeAddressHex, 4, 3)}
+                  </span>
+                </div>
+              ) : wallets.length > 0 ? (
+                <button
+                  onClick={() => void handleConnect(wallets[0].id)}
+                  className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+                >
+                  <Wallet className="h-3.5 w-3.5" />
+                  <span>Connect</span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => setShowKeyModal(true)}
+                  className="rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+                >
+                  Connect
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* Mobile Segmented Pill Nav (zero overflow even at 320px) */}
+          <nav className="mt-2.5 grid grid-cols-3 gap-1 rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 md:hidden dark:border-white/10 dark:bg-white/[0.04]">
+            {(
+              [
+                { id: "overview", label: "Overview" },
+                { id: "vault", label: "Vault" },
+                { id: "contracts", label: "Contracts" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                onClick={() => {
+                  setTab(item.id);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className={`rounded-lg py-1.5 text-center text-xs font-semibold transition ${
+                  tab === item.id
+                    ? "bg-slate-900 text-white shadow-xs dark:bg-white dark:text-slate-950"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
         </header>
       </div>
 
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
         {notice && (
           <div className="mb-6 flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#111622] dark:text-slate-200">
             <span>{notice}</span>
@@ -457,14 +485,14 @@ export function App() {
 
             <div className="grid gap-6 lg:grid-cols-12">
               {/* Primary Vault Surface */}
-              <section className="vault-card overflow-hidden rounded-2xl lg:col-span-7">
-                <div className="p-6 sm:p-7">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
+              <section className="vault-card min-w-0 overflow-hidden rounded-2xl lg:col-span-7">
+                <div className="p-5 sm:p-7">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
                       <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                         Protected Balance
                       </div>
-                      <div className="mt-1 font-mono text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
+                      <div className="mt-1 font-mono text-2xl font-semibold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
                         {formatAda(vault.balanceLovelace)}{" "}
                         <span className="text-base font-medium text-slate-400">
                           ADA
@@ -501,8 +529,8 @@ export function App() {
                   {vault.status === "Active" && (
                     <div className="mt-7 space-y-6">
                       <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                        <div className="flex items-center justify-between gap-4">
-                          <div>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0">
                             <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                               Dead-Man&apos;s Switch
                             </div>
@@ -813,7 +841,7 @@ export function App() {
                   utxos: vestingUtxoCount,
                 },
               ].map((c) => (
-                <div key={c.title} className="vault-card rounded-2xl p-6">
+                <div key={c.title} className="vault-card min-w-0 rounded-2xl p-5 sm:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="font-mono text-sm font-semibold text-slate-900 dark:text-white">

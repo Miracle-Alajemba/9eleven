@@ -114,14 +114,14 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
       </div>
 
       {/* 1. HERO: Explains 9eleven in under 10 seconds */}
-      <section className="relative z-10 grid items-center gap-10 pt-4 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
-          <div className="hero-stagger inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-2xs dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Cardano Plutus V3 · Powered by ContractsLibrary v0.2.0
+      <section className="relative z-10 grid items-center gap-8 pt-2 sm:gap-10 sm:pt-4 lg:grid-cols-12">
+        <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-7">
+          <div className="hero-stagger inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-600 shadow-2xs sm:text-xs dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+            <span className="truncate">Cardano Plutus V3 · ContractsLibrary v0.2.0</span>
           </div>
 
-          <h1 className="hero-stagger text-4xl font-bold leading-[1.08] tracking-[-0.035em] text-slate-900 sm:text-5xl dark:text-white">
+          <h1 className="hero-stagger text-3xl font-bold leading-[1.08] tracking-[-0.035em] text-slate-900 sm:text-4xl lg:text-5xl dark:text-white">
             The 911 emergency switch for Cardano treasuries.
           </h1>
 
@@ -151,9 +151,9 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
         </div>
 
         {/* Interactive 1-Click Hero Proof Widget */}
-        <div className="hero-card lg:col-span-5">
+        <div className="hero-card min-w-0 lg:col-span-5">
           <div className="vault-card overflow-hidden rounded-2xl">
-            <div className="p-6">
+            <div className="p-5 sm:p-6">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs text-slate-400">
                   911_VAULT · PREPROD
@@ -212,7 +212,7 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-6 py-3.5 dark:border-white/10 dark:bg-white/[0.02]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:px-6 dark:border-white/10 dark:bg-white/[0.02]">
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 {heroFrozen
                   ? "Stolen key stopped in 1 block."
@@ -412,9 +412,9 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
       </section>
 
       {/* 5. LIVE PREPROD PROOF & FINAL CTA STRIP */}
-      <section className="reveal-section vault-card rounded-2xl p-6 sm:p-8">
-        <div className="grid items-center gap-8 lg:grid-cols-12">
-          <div className="grid grid-cols-3 gap-4 lg:col-span-7">
+      <section className="reveal-section vault-card rounded-2xl p-5 sm:p-8">
+        <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-4 lg:col-span-7">
             {[
               { value: "19 / 19", label: "Aiken unit & attack tests" },
               { value: "5-Tx", label: "Live Yaci DevKit E2E" },
