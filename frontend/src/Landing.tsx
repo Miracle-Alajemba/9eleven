@@ -4,11 +4,14 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   ArrowRight,
   ArrowUpRight,
+  Building2,
   CheckCircle2,
   Clock,
+  KeyRound,
   Lock,
   ShieldAlert,
   ShieldCheck,
+  UserCheck,
 } from "lucide-react";
 import { PROTOCOL_METADATA } from "./lib/cardano";
 
@@ -43,36 +46,24 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
         y: 28,
         opacity: 0,
         duration: 0.85,
-        delay: 0.2,
+        delay: 0.18,
         ease: "power3.out",
         clearProps: "transform",
       });
 
-      gsap.from(".step-card", {
-        y: 28,
-        opacity: 0,
-        duration: 0.65,
-        stagger: 0.12,
-        ease: "power2.out",
-        clearProps: "transform",
-        scrollTrigger: {
-          trigger: ".steps-grid",
-          start: "top 82%",
-          once: true,
-        },
-      });
-
-      gsap.from(".proof-strip", {
-        y: 20,
-        opacity: 0,
-        duration: 0.7,
-        ease: "power2.out",
-        clearProps: "transform",
-        scrollTrigger: {
-          trigger: ".proof-strip",
-          start: "top 86%",
-          once: true,
-        },
+      gsap.utils.toArray<HTMLElement>(".reveal-section").forEach((el) => {
+        gsap.from(el, {
+          y: 26,
+          opacity: 0,
+          duration: 0.7,
+          ease: "power2.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: el,
+            start: "top 84%",
+            once: true,
+          },
+        });
       });
     }, rootRef);
 
@@ -80,13 +71,13 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
   }, []);
 
   return (
-    <div ref={rootRef} className="space-y-20 pb-12">
-      {/* HERO: Explains 9eleven in under 10 seconds */}
+    <div ref={rootRef} className="space-y-24 pb-16">
+      {/* 1. HERO: Explains 9eleven in under 10 seconds */}
       <section className="grid items-center gap-10 pt-4 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-7">
           <div className="hero-stagger inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-2xs dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Cardano Plutus V3 · ContractsLibrary v0.2.0
+            Cardano Plutus V3 · Powered by ContractsLibrary v0.2.0
           </div>
 
           <h1 className="hero-stagger text-4xl font-bold leading-[1.08] tracking-[-0.035em] text-slate-900 sm:text-5xl dark:text-white">
@@ -95,8 +86,9 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
 
           <p className="hero-stagger max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
             Freeze stolen keys in <strong>one block</strong>. Recover lost
-            wallets through guardians into{" "}
-            <strong>linear vesting</strong>—never an instant drain.
+            wallets through trusted guardians into{" "}
+            <strong>linear vesting</strong>—enforced purely on-chain with zero
+            custodians.
           </p>
 
           <div className="hero-stagger flex flex-wrap items-center gap-3 pt-1">
@@ -200,8 +192,66 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
         </div>
       </section>
 
-      {/* 3-STEP FLOW: Under-10-Second Visual Explanation */}
-      <section id="how-it-works" className="scroll-mt-24 space-y-6">
+      {/* 2. THE PROBLEM WE SOLVE: Two Failure Modes */}
+      <section className="reveal-section space-y-6">
+        <div className="max-w-2xl">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            Why 9eleven exists
+          </p>
+          <h2 className="mt-1.5 text-2xl font-bold tracking-[-0.03em] text-slate-900 sm:text-3xl dark:text-white">
+            Two catastrophic custody failures. One on-chain protocol.
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+            Standard wallets make you choose between fast operational access and
+            hardened security. 9eleven separates emergency braking from fund
+            movement so neither an attacker nor a lost seed phrase can destroy a
+            treasury.
+          </p>
+        </div>
+
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="vault-card rounded-2xl p-6">
+            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400">
+              <ShieldAlert className="h-5 w-5" />
+            </div>
+            <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
+              Compromised Key or Active Exploit
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+              If an attacker obtains your signing key, waiting for a 3-of-5
+              multisig takes too long. With 9eleven,{" "}
+              <strong className="text-slate-800 dark:text-slate-200">
+                any 1 guardian
+              </strong>{" "}
+              can hit the emergency freeze in a single block—halting withdrawals
+              immediately while on-chain validation guarantees 100% of ADA stays
+              locked.
+            </p>
+          </div>
+
+          <div className="vault-card rounded-2xl p-6">
+            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+              <KeyRound className="h-5 w-5" />
+            </div>
+            <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
+              Lost Seed Phrase or Incapacitated Owner
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+              If you lose access permanently, your Dead-Man&apos;s Switch
+              heartbeat expires and unlocks recovery. Instead of letting anyone
+              drain the vault in one transaction, 9eleven routes every rescued
+              lovelace strictly into{" "}
+              <strong className="text-slate-800 dark:text-slate-200">
+                ContractsLibrary Linear Vesting
+              </strong>
+              .
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. HOW IT WORKS: 3-Step Visual Breakdown */}
+      <section id="how-it-works" className="reveal-section scroll-mt-24 space-y-6">
         <div className="max-w-xl">
           <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             How 9eleven works
@@ -211,32 +261,32 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
           </h2>
         </div>
 
-        <div className="steps-grid grid gap-5 md:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-3">
           {[
             {
               step: "01",
               icon: Clock,
               title: "Lock & Heartbeat",
-              body: "Deposit ADA into a Plutus V3 vault backed by a one-shot 911_VAULT NFT. Check in periodically to prove you still hold your keys.",
+              body: "Deposit ADA into a Plutus V3 vault authenticated by a one-shot 911_VAULT NFT. Check in periodically to prove liveness while operating normally.",
             },
             {
               step: "02",
               icon: ShieldAlert,
               title: "1-of-N Instant Freeze",
-              body: "If a key is compromised, any single guardian halts withdrawals in one block. 100% of value stays locked—no guardian can steal a lovelace.",
+              body: "Any single guardian can freeze an active vault in one block. Withdrawals stop immediately and 100% of value stays locked—no rogue guardian can steal.",
             },
             {
               step: "03",
               icon: Lock,
               title: "Linear Vesting Recovery",
-              body: "If your heartbeat expires or M-of-N guardians approve rescue, funds move strictly into ContractsLibrary Linear Vesting—never an instant dump.",
+              body: "When the heartbeat expires or M-of-N distinct guardians co-sign rescue, the NFT burns and funds flow strictly into ContractsLibrary Linear Vesting.",
             },
           ].map((item) => {
             const Icon = item.icon;
             return (
               <div
                 key={item.step}
-                className="step-card vault-card flex flex-col justify-between rounded-2xl p-6"
+                className="vault-card flex flex-col justify-between rounded-2xl p-6"
               >
                 <div>
                   <div className="flex items-center justify-between">
@@ -260,8 +310,68 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
         </div>
       </section>
 
-      {/* LIVE PREPROD PROOF & CTA STRIP */}
-      <section className="proof-strip vault-card rounded-2xl p-6 sm:p-8">
+      {/* 4. WHO IT'S BUILT FOR: Institutional + Self-Custody */}
+      <section className="reveal-section space-y-6">
+        <div className="max-w-xl">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            Real-world DeFi use cases
+          </p>
+          <h2 className="mt-1.5 text-2xl font-bold tracking-[-0.03em] text-slate-900 sm:text-3xl dark:text-white">
+            Built for DAO treasuries and long-term holders.
+          </h2>
+        </div>
+
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="vault-card rounded-2xl p-6">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-white">
+                <Building2 className="h-4 w-4" />
+              </span>
+              <div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  DAO &amp; Protocol Treasuries
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  Institutional emergency braking
+                </div>
+              </div>
+            </div>
+            <p className="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Give security leads and independent auditors a 1-of-N circuit
+              breaker without granting spend authority. Compatible with Smart
+              Wallet &amp; Script credentials via{" "}
+              <code className="text-slate-700 dark:text-slate-200">
+                contracts_library/authorization
+              </code>
+              .
+            </p>
+          </div>
+
+          <div className="vault-card rounded-2xl p-6">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-white">
+                <UserCheck className="h-4 w-4" />
+              </span>
+              <div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  Self-Custody &amp; On-Chain Inheritance
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  Trustless recovery for families &amp; founders
+                </div>
+              </div>
+            </div>
+            <p className="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Protect long-term ADA holdings against lost keys or unexpected
+              events without trusting centralized custodians. Heirs receive
+              rescued funds smoothly through on-chain linear vesting.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. LIVE PREPROD PROOF & FINAL CTA STRIP */}
+      <section className="reveal-section vault-card rounded-2xl p-6 sm:p-8">
         <div className="grid items-center gap-8 lg:grid-cols-12">
           <div className="grid grid-cols-3 gap-4 lg:col-span-7">
             {[

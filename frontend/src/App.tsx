@@ -824,18 +824,155 @@ export function App() {
         )}
       </main>
 
-      {/* Clean Institutional Footer with Brand Mark */}
-      <footer className="border-t border-slate-200/80 dark:border-white/10">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-6 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex items-center gap-2.5">
-            <NineElevenLogo size={20} />
-            <span className="font-semibold text-slate-800 dark:text-slate-200">
-              9eleven
-            </span>
-            <span>· Cardano Emergency Vault &amp; Guardian Custody</span>
+      {/* Professional Institutional Footer */}
+      <footer className="mt-16 border-t border-slate-200/80 bg-white dark:border-white/10 dark:bg-[#0E121B]">
+        <div className="mx-auto max-w-5xl px-6 py-12">
+          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
+            {/* Brand & Mission */}
+            <div className="space-y-3 lg:col-span-5">
+              <div className="flex items-center gap-2.5">
+                <NineElevenLogo size={26} />
+                <span className="text-base font-bold tracking-[-0.04em] text-slate-900 dark:text-white">
+                  9eleven
+                </span>
+              </div>
+              <p className="max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                On-chain emergency circuit-breaker and guardian recovery vaults
+                for Cardano treasuries and self-custody.
+              </p>
+              <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Live on Cardano Preprod
+              </div>
+            </div>
+
+            {/* Protocol Navigation */}
+            <div className="space-y-2.5 lg:col-span-2">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Protocol
+              </div>
+              <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
+                <li>
+                  <button
+                    onClick={() => {
+                      setTab("overview");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="hover:text-slate-900 dark:hover:text-white"
+                  >
+                    Overview
+                  </button>
+                </li>
+                <li>
+                  <button
+                    onClick={() => {
+                      setTab("vault");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="hover:text-slate-900 dark:hover:text-white"
+                  >
+                    Emergency Vault
+                  </button>
+                </li>
+                <li>
+                  <button
+                    onClick={() => {
+                      setTab("contracts");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="hover:text-slate-900 dark:hover:text-white"
+                  >
+                    Preprod Contracts
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Verified On-Chain Links */}
+            <div className="space-y-2.5 lg:col-span-3">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Preprod Verification
+              </div>
+              <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
+                <li>
+                  <a
+                    href={`https://preprod.cardanoscan.io/transaction/${PROTOCOL_METADATA.preprodDeployment.demoVaultTxHash}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    emergency_vault Tx <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`https://preprod.cardanoscan.io/transaction/${PROTOCOL_METADATA.preprodDeployment.protocolSettingsTxHash}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    protocol_settings Tx <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`https://preprod.cardanoscan.io/address/${PROTOCOL_METADATA.preprodDeployment.recoveryVestingAddress}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    recovery_vesting <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Open-Source & Stack */}
+            <div className="space-y-2.5 lg:col-span-2">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Resources
+              </div>
+              <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
+                <li>
+                  <a
+                    href="https://github.com/Miracle-Alajemba/9eleven"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    GitHub Repo <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/Miracle-Alajemba/9eleven/blob/main/SECURITY.md"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    Security Model <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/Miracle-Alajemba/9eleven/blob/main/spec/9eleven.md"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    Protocol Spec <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </li>
+              </ul>
+            </div>
           </div>
-          <div className="font-mono text-[11px]">
-            Plutus V3 · ContractsLibrary v0.2.0 · Preprod
+
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-6 text-[11px] text-slate-400 dark:border-white/10 dark:text-slate-500">
+            <span>
+              © 2026 9eleven Protocol · Built with cardano-init &amp; Input
+              Output ContractsLibrary v0.2.0
+            </span>
+            <span className="font-mono">Plutus V3 · Apache-2.0</span>
           </div>
         </div>
       </footer>
