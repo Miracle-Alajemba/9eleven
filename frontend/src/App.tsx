@@ -360,7 +360,7 @@ export function App() {
 
               <button
                 onClick={() => setShowKeyModal(true)}
-                className="hidden items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 sm:flex dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-white/20"
+                className="hidden items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 sm:flex dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-white/20 dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
@@ -1073,7 +1073,7 @@ export function App() {
                   className={`flex-1 rounded-lg border py-1.5 text-xs font-semibold capitalize transition ${
                     config.mode === m
                       ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-950"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
                   }`}
                 >
                   {m}
