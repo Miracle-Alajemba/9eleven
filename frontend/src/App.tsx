@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { type MouseEvent, useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   ArrowUpRight,
   Check,
@@ -122,6 +123,51 @@ export function App() {
     document.documentElement.classList.toggle("dark", theme === "dark");
     localStorage.setItem("9eleven_theme", theme);
   }, [theme]);
+
+  const handleToggleTheme = (e: MouseEvent<HTMLButtonElement>) => {
+    const next = theme === "light" ? "dark" : "light";
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+    };
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    if (!doc.startViewTransition || prefersReduced) {
+      setTheme(next);
+      return;
+    }
+
+    const x = e.clientX;
+    const y = e.clientY;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+
+    const transition = doc.startViewTransition(() => {
+      flushSync(() => {
+        document.documentElement.classList.toggle("dark", next === "dark");
+        setTheme(next);
+      });
+    });
+
+    transition.ready.then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${endRadius}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 580,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          pseudoElement: "::view-transition-new(root)",
+        },
+      );
+    });
+  };
 
   useEffect(() => {
     setWallets(detectCip30Wallets());
@@ -264,7 +310,7 @@ export function App() {
             className="flex items-center gap-2.5 text-left"
           >
             <NineElevenLogo size={26} />
-            <span className="text-[16px] font-bold tracking-[-0.04em] text-slate-900 dark:text-white">
+            <span className="font-display text-[17px] font-extrabold tracking-[-0.04em] text-slate-900 dark:text-white">
               9eleven
             </span>
           </button>
@@ -300,9 +346,7 @@ export function App() {
           {/* Right: Theme + Preprod + Wallet */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
-              onClick={() =>
-                setTheme((t) => (t === "light" ? "dark" : "light"))
-              }
+              onClick={handleToggleTheme}
               aria-label="Toggle theme"
               className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white"
             >

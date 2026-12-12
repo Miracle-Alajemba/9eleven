@@ -14,28 +14,49 @@
   }
 
   .dark body {
-    background-color: #0b0e14;
+    background-color: #090c12;
     color: #f1f5f9;
   }
 
+  h1, h2, .font-display {
+    font-family: "Syne", "Plus Jakarta Sans", sans-serif;
+  }
+
   code, pre, .font-mono {
-    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
     font-variant-numeric: tabular-nums;
   }
 }
 
+/* Radical circular radial View Transition for Light <-> Dark theme switch */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
 .vault-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
   box-shadow:
     0 1px 2px rgba(15, 23, 42, 0.04),
     0 12px 32px -16px rgba(15, 23, 42, 0.08);
 }
 
 .dark .vault-card {
-  background: #111622;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(17, 22, 34, 0.78);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.35),
-    0 16px 36px -16px rgba(0, 0, 0, 0.6);
+    0 16px 36px -16px rgba(0, 0, 0, 0.65);
 }

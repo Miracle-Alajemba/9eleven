@@ -66,32 +66,34 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
         });
       });
 
-      // Ambient drifting light orbs (slow, organic, GPU-accelerated)
+      // Ambient drifting light orbs — wide, smooth, unmistakable figure-8 motion
       gsap.to(".ambient-orb-1", {
-        x: 90,
-        y: 45,
-        scale: 1.12,
-        duration: 9,
+        keyframes: [
+          { x: "32vw", y: "14vh", scale: 1.18, duration: 5.5 },
+          { x: "16vw", y: "42vh", scale: 0.95, duration: 5.5 },
+          { x: "-10vw", y: "22vh", scale: 1.12, duration: 5.5 },
+          { x: "0vw", y: "0vh", scale: 1, duration: 5.5 },
+        ],
         repeat: -1,
-        yoyo: true,
         ease: "sine.inOut",
       });
       gsap.to(".ambient-orb-2", {
-        x: -80,
-        y: 65,
-        scale: 1.15,
-        duration: 11,
+        keyframes: [
+          { x: "-34vw", y: "24vh", scale: 1.2, duration: 6.5 },
+          { x: "-14vw", y: "-12vh", scale: 0.96, duration: 6.5 },
+          { x: "8vw", y: "18vh", scale: 1.1, duration: 6.5 },
+          { x: "0vw", y: "0vh", scale: 1, duration: 6.5 },
+        ],
         repeat: -1,
-        yoyo: true,
         ease: "sine.inOut",
       });
       gsap.to(".ambient-orb-3", {
-        x: 60,
-        y: -50,
-        scale: 1.08,
-        duration: 13,
+        keyframes: [
+          { x: "26vw", y: "-26vh", scale: 1.16, duration: 7.5 },
+          { x: "-22vw", y: "-18vh", scale: 1.04, duration: 7.5 },
+          { x: "0vw", y: "0vh", scale: 1, duration: 7.5 },
+        ],
         repeat: -1,
-        yoyo: true,
         ease: "sine.inOut",
       });
     }, rootRef);
@@ -101,14 +103,14 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
 
   return (
     <div ref={rootRef} className="relative isolate space-y-24 pb-16">
-      {/* Subtle GSAP-Driven Ambient Moving Lights */}
+      {/* GSAP-Driven Ambient Moving Lights */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
-        <div className="ambient-orb-1 absolute -top-24 left-[12%] h-[380px] w-[380px] rounded-full bg-red-500/15 blur-[110px] dark:bg-red-500/22" />
-        <div className="ambient-orb-2 absolute top-[18%] right-[8%] h-[420px] w-[420px] rounded-full bg-sky-500/15 blur-[120px] dark:bg-blue-600/22" />
-        <div className="ambient-orb-3 absolute bottom-[10%] left-[35%] h-[340px] w-[340px] rounded-full bg-emerald-500/12 blur-[110px] dark:bg-emerald-500/16" />
+        <div className="ambient-orb-1 absolute -top-20 left-[6%] h-[420px] w-[420px] rounded-full bg-red-500/22 blur-[100px] will-change-transform dark:bg-red-500/28" />
+        <div className="ambient-orb-2 absolute top-[12%] right-[4%] h-[460px] w-[460px] rounded-full bg-sky-500/22 blur-[110px] will-change-transform dark:bg-indigo-500/28" />
+        <div className="ambient-orb-3 absolute bottom-[4%] left-[28%] h-[380px] w-[380px] rounded-full bg-emerald-500/18 blur-[105px] will-change-transform dark:bg-emerald-400/20" />
       </div>
 
       {/* 1. HERO: Explains 9eleven in under 10 seconds */}
