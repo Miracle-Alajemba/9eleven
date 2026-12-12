@@ -4,6 +4,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   ArrowRight,
   ArrowUpRight,
+  Play,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
@@ -16,16 +18,78 @@ type LandingProps = {
   onViewContracts: () => void;
 };
 
+const INCIDENT_STEPS = [
+  {
+    id: 0,
+    time: "03:14:02 UTC",
+    tag: "Incident Detected",
+    title: "Owner key compromised",
+    desc: "An attacker obtains the owner's signing key and attempts to withdraw 25,000 ADA. On a standard wallet, the treasury is gone in one block.",
+    redeemer: "Withdraw (Attempted)",
+    statusLabel: "Under Attack",
+    statusTone: "amber" as const,
+    lockedAda: "25,000.00 ADA",
+    barPct: 100,
+    barColor: "bg-amber-500",
+    outcome: "Alert broadcast to 3 guardians",
+  },
+  {
+    id: 1,
+    time: "03:14:22 UTC",
+    tag: "1 Block Later",
+    title: "Guardian Alpha triggers 911 Freeze",
+    desc: "Any single guardian submits Trigger911Freeze. All withdrawals are blocked on-chain and the validator enforces 100% balance preservation.",
+    redeemer: "Trigger911Freeze",
+    statusLabel: "Frozen · 0 ADA Drained",
+    statusTone: "red" as const,
+    lockedAda: "25,000.00 ADA",
+    barPct: 100,
+    barColor: "bg-red-500",
+    outcome: "Attacker blocked · 100% locked",
+  },
+  {
+    id: 2,
+    time: "03:21:10 UTC",
+    tag: "Quorum Approved",
+    title: "2-of-3 guardians execute rescue",
+    desc: "Guardians Alpha and Beta co-sign ExecuteRescue. The 911_VAULT NFT burns and every lovelace routes strictly into ContractsLibrary recovery_vesting.",
+    redeemer: "ExecuteRescue",
+    statusLabel: "Rescued -> Vesting",
+    statusTone: "sky" as const,
+    lockedAda: "25,000.00 ADA",
+    barPct: 100,
+    barColor: "bg-sky-500",
+    outcome: "Routed to recovery_vesting",
+  },
+  {
+    id: 3,
+    time: "Over 30 Days",
+    tag: "Safe Recovery",
+    title: "Beneficiary claims linearly over time",
+    desc: "Funds unlock smoothly according to VestingDatum instead of moving in one block—eliminating both attacker drains and rogue-guardian rugs.",
+    redeemer: "Vesting.Claim",
+    statusLabel: "Protected & Vesting",
+    statusTone: "emerald" as const,
+    lockedAda: "25,000.00 ADA",
+    barPct: 68,
+    barColor: "bg-emerald-500",
+    outcome: "100% treasury saved",
+  },
+];
+
 export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const glintRef = useRef<HTMLDivElement>(null);
   const badgeRef = useRef<HTMLSpanElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
+  const simStageRef = useRef<HTMLDivElement>(null);
   const floatTweenRef = useRef<gsap.core.Tween | null>(null);
 
   const [heroFrozen, setHeroFrozen] = useState(false);
   const [displayBalance, setDisplayBalance] = useState("25,000.00");
+  const [simStep, setSimStep] = useState(0);
+  const [simPlaying, setSimPlaying] = useState(false);
 
   useEffect(() => {
     const prefersReduced = window.matchMedia(
@@ -143,6 +207,32 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
 
     return () => ctx.revert();
   }, []);
+
+  // Auto-play timer for the Incident Timeline Simulator
+  useEffect(() => {
+    if (!simPlaying) return;
+    const timer = setInterval(() => {
+      setSimStep((prev) => {
+        if (prev >= INCIDENT_STEPS.length - 1) {
+          setSimPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 2600);
+    return () => clearInterval(timer);
+  }, [simPlaying]);
+
+  // Animate stage transition when simulator step changes
+  useEffect(() => {
+    if (!simStageRef.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.fromTo(
+      simStageRef.current,
+      { y: 10, opacity: 0.45 },
+      { y: 0, opacity: 1, duration: 0.4, ease: "power2.out" },
+    );
+  }, [simStep]);
 
   const handleCardMove = (e: MouseEvent<HTMLDivElement>) => {
     if (!cardRef.current) return;
@@ -481,63 +571,193 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
         </div>
       </section>
 
-      {/* 3.5 ON-CHAIN SECURITY GUARANTEES */}
-      <section className="reveal-section relative z-10 space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="text-2xl font-bold tracking-[-0.03em] text-slate-900 sm:text-3xl dark:text-white">
-            Enforced on-chain, not by policy
-          </h2>
-          <a
-            href="https://github.com/Miracle-Alajemba/9eleven/blob/main/SECURITY.md"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 font-mono text-xs text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-          >
-            SECURITY.md <ArrowUpRight className="h-3.5 w-3.5" />
-          </a>
+      {/* 3.5 INTERACTIVE EMERGENCY INCIDENT TIMELINE SIMULATOR */}
+      <section className="reveal-section relative z-10 space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-bold tracking-[-0.03em] text-slate-900 sm:text-3xl dark:text-white">
+              Walk through a live exploit response
+            </h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Click any step or press Play to see how 9eleven stops a stolen key
+              on-chain.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                setSimStep(0);
+                setSimPlaying(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {simPlaying ? "Playing..." : "Play Scenario"}
+            </button>
+            {simStep > 0 && (
+              <button
+                onClick={() => {
+                  setSimPlaying(false);
+                  setSimStep(0);
+                }}
+                aria-label="Reset scenario"
+                className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="vault-card overflow-hidden rounded-2xl">
-          <div className="divide-y divide-slate-200/80 dark:divide-white/10">
-            {[
-              {
-                threat: "Compromised owner key",
-                rule: "Any 1 guardian triggers Trigger911Freeze; Withdraw fails unconditionally while Frozen.",
-                test: "fail_withdraw_while_frozen",
-              },
-              {
-                threat: "Rogue single guardian",
-                rule: "Trigger911Freeze enforces output.lovelace >= input.lovelace and preserves the 911_VAULT NFT.",
-                test: "fail_rogue_guardian_draining_during_freeze",
-              },
-              {
-                threat: "Malicious rescue redirect",
-                rule: "ExecuteRescue requires output credential == recovery_vesting script hash with inline VestingDatum.",
-                test: "fail_rescue_to_attacker_address_instead_of_vesting",
-              },
-              {
-                threat: "Duplicate guardian quorum bypass",
-                rule: "datum_well_formed rejects duplicate keys via list.unique() before counting M-of-N signatures.",
-                test: "fail_rescue_with_duplicate_guardian_in_datum",
-              },
-            ].map((row) => (
-              <div
-                key={row.threat}
-                className="grid gap-2 px-5 py-4 sm:grid-cols-12 sm:items-center sm:gap-4 sm:px-6"
-              >
-                <div className="text-xs font-semibold text-slate-900 sm:col-span-3 dark:text-white">
-                  {row.threat}
-                </div>
-                <div className="text-xs leading-relaxed text-slate-600 sm:col-span-6 dark:text-slate-400">
-                  {row.rule}
-                </div>
-                <div className="sm:col-span-3 sm:text-right">
-                  <span className="inline-block max-w-full truncate rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                    ✓ {row.test}
+        <div className="grid gap-5 lg:grid-cols-12">
+          {/* Left: Clickable 4-Step Timeline */}
+          <div className="space-y-2 lg:col-span-5">
+            {INCIDENT_STEPS.map((item, idx) => {
+              const active = simStep === idx;
+              const passed = idx < simStep;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setSimPlaying(false);
+                    setSimStep(idx);
+                  }}
+                  className={`flex w-full items-start gap-3.5 rounded-xl border p-3.5 text-left transition ${
+                    active
+                      ? "border-slate-900 bg-white shadow-sm dark:border-white/30 dark:bg-white/[0.07]"
+                      : "border-slate-200/80 bg-white/50 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.02] dark:hover:border-white/20"
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-semibold transition ${
+                      active
+                        ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
+                        : passed
+                          ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                          : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400"
+                    }`}
+                  >
+                    0{idx + 1}
                   </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                        {item.title}
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                        {item.time}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      {item.redeemer}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Right: Animated Visual Stage */}
+          <div className="vault-card flex flex-col justify-between rounded-2xl p-6 lg:col-span-7">
+            {(() => {
+              const cur = INCIDENT_STEPS[simStep];
+              const badgeCls =
+                cur.statusTone === "red"
+                  ? "bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-500/30"
+                  : cur.statusTone === "amber"
+                    ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30"
+                    : cur.statusTone === "sky"
+                      ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30"
+                      : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30";
+
+              return (
+                <div ref={simStageRef} className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs text-slate-400">
+                      STEP 0{cur.id + 1} · {cur.tag.toUpperCase()}
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badgeCls}`}
+                    >
+                      {cur.statusLabel}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                      {cur.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                      {cur.desc}
+                    </p>
+                  </div>
+
+                  {/* Visual Treasury Bar */}
+                  <div className="rounded-xl bg-slate-50 p-4 dark:bg-white/[0.03]">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Protected Treasury
+                      </span>
+                      <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                        {cur.lockedAda}
+                      </span>
+                    </div>
+                    <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${cur.barColor}`}
+                        style={{ width: `${cur.barPct}%` }}
+                      />
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Redeemer:{" "}
+                        <strong className="text-slate-800 dark:text-slate-200">
+                          {cur.redeemer}
+                        </strong>
+                      </span>
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        {cur.outcome}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <button
+                      onClick={() => {
+                        setSimPlaying(false);
+                        setSimStep((s) => Math.max(0, s - 1));
+                      }}
+                      disabled={simStep === 0}
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                    >
+                      Previous
+                    </button>
+
+                    {simStep < INCIDENT_STEPS.length - 1 ? (
+                      <button
+                        onClick={() => {
+                          setSimPlaying(false);
+                          setSimStep((s) => s + 1);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+                      >
+                        Next Step
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        onClick={onLaunchVault}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                      >
+                        Try Live Vault
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })()}
           </div>
         </div>
       </section>
