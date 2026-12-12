@@ -4,14 +4,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   ArrowRight,
   ArrowUpRight,
-  Building2,
-  CheckCircle2,
-  Clock,
-  KeyRound,
-  Lock,
   ShieldAlert,
   ShieldCheck,
-  UserCheck,
 } from "lucide-react";
 import { PROTOCOL_METADATA } from "./lib/cardano";
 
@@ -34,39 +28,38 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
 
     const ctx = gsap.context(() => {
       gsap.from(".hero-stagger", {
-        y: 22,
+        y: 20,
         opacity: 0,
         duration: 0.7,
-        stagger: 0.09,
+        stagger: 0.08,
         ease: "power3.out",
         clearProps: "transform",
       });
 
       gsap.from(".hero-card", {
-        y: 28,
+        y: 24,
         opacity: 0,
-        duration: 0.85,
-        delay: 0.18,
+        duration: 0.8,
+        delay: 0.16,
         ease: "power3.out",
         clearProps: "transform",
       });
 
       gsap.utils.toArray<HTMLElement>(".reveal-section").forEach((el) => {
         gsap.from(el, {
-          y: 26,
+          y: 22,
           opacity: 0,
-          duration: 0.7,
+          duration: 0.65,
           ease: "power2.out",
           clearProps: "transform",
           scrollTrigger: {
             trigger: el,
-            start: "top 84%",
+            start: "top 86%",
             once: true,
           },
         });
       });
 
-      // Ambient drifting light orbs — wide, smooth, unmistakable figure-8 motion
       gsap.to(".ambient-orb-1", {
         keyframes: [
           { x: "32vw", y: "14vh", scale: 1.18, duration: 5.5 },
@@ -102,39 +95,38 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
   }, []);
 
   return (
-    <div ref={rootRef} className="relative isolate space-y-24 pb-16">
+    <div ref={rootRef} className="relative isolate space-y-20 pb-12 sm:space-y-24">
       {/* GSAP-Driven Ambient Moving Lights */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
-        <div className="ambient-orb-1 absolute -top-20 left-[6%] h-[420px] w-[420px] rounded-full bg-red-500/22 blur-[100px] will-change-transform dark:bg-red-500/28" />
-        <div className="ambient-orb-2 absolute top-[12%] right-[4%] h-[460px] w-[460px] rounded-full bg-sky-500/22 blur-[110px] will-change-transform dark:bg-indigo-500/28" />
-        <div className="ambient-orb-3 absolute bottom-[4%] left-[28%] h-[380px] w-[380px] rounded-full bg-emerald-500/18 blur-[105px] will-change-transform dark:bg-emerald-400/20" />
+        <div className="ambient-orb-1 absolute -top-20 left-[6%] h-[420px] w-[420px] rounded-full bg-red-500/20 blur-[100px] will-change-transform dark:bg-red-500/26" />
+        <div className="ambient-orb-2 absolute top-[12%] right-[4%] h-[460px] w-[460px] rounded-full bg-sky-500/20 blur-[110px] will-change-transform dark:bg-indigo-500/26" />
+        <div className="ambient-orb-3 absolute bottom-[4%] left-[28%] h-[380px] w-[380px] rounded-full bg-emerald-500/16 blur-[105px] will-change-transform dark:bg-emerald-400/18" />
       </div>
 
-      {/* 1. HERO: Explains 9eleven in under 10 seconds */}
-      <section className="relative z-10 grid items-center gap-8 pt-2 sm:gap-10 sm:pt-4 lg:grid-cols-12">
-        <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-7">
-          <div className="hero-stagger inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-600 shadow-2xs sm:text-xs dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+      {/* 1. HERO */}
+      <section className="relative z-10 grid items-center gap-8 pt-2 sm:gap-12 sm:pt-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
+          <div className="hero-stagger inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-3 py-1 text-[11px] font-medium text-slate-600 shadow-2xs sm:text-xs dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-            <span className="truncate">Cardano Plutus V3 · ContractsLibrary v0.2.0</span>
+            <span className="truncate">
+              Cardano Plutus V3 · ContractsLibrary v0.2.0
+            </span>
           </div>
 
-          <h1 className="hero-stagger text-3xl font-bold leading-[1.08] tracking-[-0.03em] text-slate-900 sm:text-4xl lg:text-5xl dark:text-white">
-            The 911 emergency switch for Cardano treasuries.
+          <h1 className="hero-stagger font-hero text-4xl font-normal leading-[1.03] tracking-[-0.02em] text-slate-900 sm:text-5xl lg:text-[62px] dark:text-white">
+            The 911 emergency switch for{" "}
+            <span className="italic text-[#DC2626] dark:text-red-400">
+              Cardano
+            </span>{" "}
+            treasuries.
           </h1>
 
-          <p className="hero-stagger max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
-            Freeze stolen keys in{" "}
-            <strong className="text-slate-900 dark:text-white">
-              one block
-            </strong>
-            . Recover lost wallets through trusted guardians into{" "}
-            <strong className="text-slate-900 dark:text-white">
-              linear vesting
-            </strong>
-            —enforced purely on-chain with zero custodians.
+          <p className="hero-stagger max-w-lg text-base leading-relaxed text-slate-600 dark:text-slate-400">
+            Any guardian can freeze a compromised vault in one block. If keys
+            are lost, funds recover gradually through on-chain linear vesting.
           </p>
 
           <div className="hero-stagger flex flex-wrap items-center gap-3 pt-1">
@@ -142,20 +134,20 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
               onClick={onLaunchVault}
               className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
             >
-              Open Emergency Vault
+              Open Vault
               <ArrowRight className="h-4 w-4" />
             </button>
 
             <a
               href="#how-it-works"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white/90 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
             >
-              How it works
+              See how it works
             </a>
           </div>
         </div>
 
-        {/* Interactive 1-Click Hero Proof Widget */}
+        {/* Live Interactive Circuit-Breaker Preview */}
         <div className="hero-card min-w-0 lg:col-span-5">
           <div className="vault-card overflow-hidden rounded-2xl">
             <div className="p-5 sm:p-6">
@@ -203,13 +195,13 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Funds preserved</span>
+                  <span>Balance preserved</span>
                   <span className="font-mono font-semibold text-slate-900 dark:text-white">
                     100% LOCKED
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Rescue destination</span>
+                  <span>Rescue contract</span>
                   <span className="font-mono text-slate-500 dark:text-slate-400">
                     recovery_vesting
                   </span>
@@ -220,8 +212,8 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:px-6 dark:border-white/10 dark:bg-white/[0.02]">
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 {heroFrozen
-                  ? "Stolen key stopped in 1 block."
-                  : "Try the 1-of-N circuit-breaker:"}
+                  ? "Withdrawals halted. 0 ADA left the vault."
+                  : "Test the 1-of-N emergency brake:"}
               </span>
               <button
                 onClick={() => setHeroFrozen((f) => !f)}
@@ -231,229 +223,126 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
                     : "bg-[#DC2626] text-white hover:bg-red-700"
                 }`}
               >
-                {heroFrozen ? "Reset" : "Test 911 Freeze"}
+                {heroFrozen ? "Reset" : "Freeze Vault"}
               </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. THE PROBLEM WE SOLVE: Two Failure Modes */}
-      <section className="reveal-section space-y-6">
-        <div className="max-w-2xl">
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            Why 9eleven exists
-          </p>
-          <h2 className="mt-1.5 text-2xl font-bold tracking-[-0.03em] text-slate-900 sm:text-3xl dark:text-white">
-            Two catastrophic custody failures. One on-chain protocol.
+      {/* 2. HOW IT WORKS: Clean 3-column hairline grid (zero boxy fluff) */}
+      <section
+        id="how-it-works"
+        className="reveal-section relative z-10 scroll-mt-24 border-t border-slate-200/80 pt-12 dark:border-white/10"
+      >
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <h2 className="text-2xl font-bold tracking-[-0.03em] text-slate-900 sm:text-3xl dark:text-white">
+            How the protocol works
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-            Standard wallets make you choose between fast operational access and
-            hardened security. 9eleven separates emergency braking from fund
-            movement so neither an attacker nor a lost seed phrase can destroy a
-            treasury.
-          </p>
+          <span className="font-mono text-xs text-slate-400">
+            Enforced in Plutus V3
+          </span>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <div className="vault-card rounded-2xl p-6">
-            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400">
-              <ShieldAlert className="h-5 w-5" />
-            </div>
-            <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
-              Compromised Key or Active Exploit
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              If an attacker obtains your signing key, waiting for a 3-of-5
-              multisig takes too long. With 9eleven,{" "}
-              <strong className="text-slate-800 dark:text-slate-200">
-                any 1 guardian
-              </strong>{" "}
-              can hit the emergency freeze in a single block—halting withdrawals
-              immediately while on-chain validation guarantees 100% of ADA stays
-              locked.
-            </p>
-          </div>
-
-          <div className="vault-card rounded-2xl p-6">
-            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-              <KeyRound className="h-5 w-5" />
-            </div>
-            <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
-              Lost Seed Phrase or Incapacitated Owner
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              If you lose access permanently, your Dead-Man&apos;s Switch
-              heartbeat expires and unlocks recovery. Instead of letting anyone
-              drain the vault in one transaction, 9eleven routes every rescued
-              lovelace strictly into{" "}
-              <strong className="text-slate-800 dark:text-slate-200">
-                ContractsLibrary Linear Vesting
-              </strong>
-              .
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. HOW IT WORKS: 3-Step Visual Breakdown */}
-      <section id="how-it-works" className="reveal-section scroll-mt-24 space-y-6">
-        <div className="max-w-xl">
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            How 9eleven works
-          </p>
-          <h2 className="mt-1.5 text-2xl font-bold tracking-[-0.03em] text-slate-900 sm:text-3xl dark:text-white">
-            Three on-chain rules. Zero single points of failure.
-          </h2>
-        </div>
-
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid gap-8 md:grid-cols-3">
           {[
             {
               step: "01",
-              icon: Clock,
-              title: "Lock & Heartbeat",
-              body: "Deposit ADA into a Plutus V3 vault authenticated by a one-shot 911_VAULT NFT. Check in periodically to prove liveness while operating normally.",
+              title: "Lock & check in",
+              body: "Deposit ADA into a vault backed by a one-shot 911_VAULT NFT. Reset your heartbeat timer whenever you use the treasury.",
             },
             {
               step: "02",
-              icon: ShieldAlert,
-              title: "1-of-N Instant Freeze",
-              body: "Any single guardian can freeze an active vault in one block. Withdrawals stop immediately and 100% of value stays locked—no rogue guardian can steal.",
+              title: "Freeze in one block",
+              body: "If an owner key leaks, any single guardian can halt withdrawals immediately. Value preservation guarantees no guardian can steal.",
             },
             {
               step: "03",
-              icon: Lock,
-              title: "Linear Vesting Recovery",
-              body: "When the heartbeat expires or M-of-N distinct guardians co-sign rescue, the NFT burns and funds flow strictly into ContractsLibrary Linear Vesting.",
+              title: "Recover via linear vesting",
+              body: "When the heartbeat expires or a guardian quorum approves rescue, the NFT burns and funds move strictly into ContractsLibrary linear vesting.",
             },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.step}
-                className="vault-card flex flex-col justify-between rounded-2xl p-6"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-white">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span className="font-mono text-xs font-semibold text-slate-400">
-                      {item.step}
-                    </span>
-                  </div>
-                  <h3 className="mt-5 text-base font-bold text-slate-900 dark:text-white">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    {item.body}
-                  </p>
-                </div>
+          ].map((item) => (
+            <div key={item.step} className="space-y-2.5">
+              <div className="font-mono text-xs font-semibold text-slate-400">
+                {item.step}
               </div>
-            );
-          })}
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                {item.title}
+              </h3>
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {item.body}
+              </p>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* 4. WHO IT'S BUILT FOR: Institutional + Self-Custody */}
-      <section className="reveal-section space-y-6">
-        <div className="max-w-xl">
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            Real-world DeFi use cases
+      {/* 3. WHO IT'S FOR: Direct 2-column split */}
+      <section className="reveal-section relative z-10 grid gap-5 md:grid-cols-2">
+        <div className="vault-card rounded-2xl p-6">
+          <div className="font-mono text-xs font-medium text-slate-400">
+            DAO &amp; Protocol Treasuries
+          </div>
+          <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
+            Emergency braking without spend keys
+          </h3>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            Give security leads or auditors a 1-of-N freeze switch while keeping
+            daily treasury control with your owner key or Smart Wallet script
+            via{" "}
+            <code className="text-xs text-slate-800 dark:text-slate-200">
+              contracts_library/authorization
+            </code>
+            .
           </p>
-          <h2 className="mt-1.5 text-2xl font-bold tracking-[-0.03em] text-slate-900 sm:text-3xl dark:text-white">
-            Built for DAO treasuries and long-term holders.
-          </h2>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <div className="vault-card rounded-2xl p-6">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-white">
-                <Building2 className="h-4 w-4" />
-              </span>
-              <div>
-                <div className="text-sm font-bold text-slate-900 dark:text-white">
-                  DAO &amp; Protocol Treasuries
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  Institutional emergency braking
-                </div>
-              </div>
-            </div>
-            <p className="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Give security leads and independent auditors a 1-of-N circuit
-              breaker without granting spend authority. Compatible with Smart
-              Wallet &amp; Script credentials via{" "}
-              <code className="text-slate-700 dark:text-slate-200">
-                contracts_library/authorization
-              </code>
-              .
-            </p>
+        <div className="vault-card rounded-2xl p-6">
+          <div className="font-mono text-xs font-medium text-slate-400">
+            Self-Custody &amp; Inheritance
           </div>
-
-          <div className="vault-card rounded-2xl p-6">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-white">
-                <UserCheck className="h-4 w-4" />
-              </span>
-              <div>
-                <div className="text-sm font-bold text-slate-900 dark:text-white">
-                  Self-Custody &amp; On-Chain Inheritance
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  Trustless recovery for families &amp; founders
-                </div>
-              </div>
-            </div>
-            <p className="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Protect long-term ADA holdings against lost keys or unexpected
-              events without trusting centralized custodians. Heirs receive
-              rescued funds smoothly through on-chain linear vesting.
-            </p>
-          </div>
+          <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
+            Recovery without lawyers or custodians
+          </h3>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            Protect long-term ADA holdings against lost seed phrases. If your
+            heartbeat lapses, heirs claim funds on-chain over a linear vesting
+            schedule instead of losing access permanently.
+          </p>
         </div>
       </section>
 
-      {/* 5. LIVE PREPROD PROOF & FINAL CTA STRIP */}
-      <section className="reveal-section vault-card rounded-2xl p-5 sm:p-8">
-        <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-4 lg:col-span-7">
-            {[
-              { value: "19 / 19", label: "Aiken unit & attack tests" },
-              { value: "5-Tx", label: "Live Yaci DevKit E2E" },
-              { value: "3", label: "Preprod Plutus V3 scripts" },
-            ].map((stat) => (
-              <div key={stat.label}>
-                <div className="font-mono text-2xl font-bold text-slate-900 sm:text-3xl dark:text-white">
-                  {stat.value}
-                </div>
-                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {stat.label}
-                </div>
-              </div>
-            ))}
-          </div>
+      {/* 4. VERIFIED ON PREPROD */}
+      <section className="reveal-section relative z-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white/80 px-5 py-4 backdrop-blur-md sm:px-6 dark:border-white/10 dark:bg-white/[0.03]">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-slate-300">
+          <span className="inline-flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            Deployed on Cardano Preprod
+          </span>
+          <span className="font-mono text-slate-500 dark:text-slate-400">
+            19 Aiken tests passing
+          </span>
+          <span className="font-mono text-slate-500 dark:text-slate-400">
+            5-tx Yaci DevKit E2E
+          </span>
+        </div>
 
-          <div className="flex flex-wrap items-center justify-start gap-3 lg:col-span-5 lg:justify-end">
-            <button
-              onClick={onViewContracts}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-              Preprod Contracts
-            </button>
-            <a
-              href={`https://preprod.cardanoscan.io/transaction/${PROTOCOL_METADATA.preprodDeployment.demoVaultTxHash}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
-            >
-              View Live Tx
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
-          </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={onViewContracts}
+            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+          >
+            Inspect Contracts
+          </button>
+          <a
+            href={`https://preprod.cardanoscan.io/transaction/${PROTOCOL_METADATA.preprodDeployment.demoVaultTxHash}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+          >
+            Cardanoscan
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
         </div>
       </section>
     </div>

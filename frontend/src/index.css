@@ -18,11 +18,11 @@
     color: #f1f5f9;
   }
 
-  h1, h2, h3, .font-display {
+  h2, h3, .font-display {
     font-family: "Outfit", "Plus Jakarta Sans", sans-serif;
   }
 
-  .font-serif-accent {
+  .font-hero {
     font-family: "Instrument Serif", Georgia, serif;
   }
 
