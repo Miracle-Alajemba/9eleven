@@ -59,13 +59,22 @@ export const PROTOCOL_METADATA = {
         "Timelocked global protocol configuration (min heartbeat, max guardians, global pause).",
     },
   },
-  // Populated with live Preprod deployment addresses once deployed
+  // Live Cardano Preprod deployment (verified on Preprod Cardanoscan)
   preprodDeployment: {
     recoveryVestingAddress:
       "addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq",
-    demoVaultAddress: "",
-    demoVaultPolicyId: "",
-    demoVaultTxHash: "",
+    demoVaultAddress:
+      "addr_test1wpfatua8g55s0ykrj6fszqzlqth2n48rj2x23f4y6xra67qx2mlzu",
+    demoVaultPolicyId:
+      "53d5f3a745290792c3969301005f02eea9d4e3928ca8a6a4d187dd78",
+    demoVaultTxHash:
+      "043d213af0ed68eef2650bed3f3e5d1f684d12b6bb008a18dd6133a976c5a3f4",
+    protocolSettingsAddress:
+      "addr_test1wqsd7lezndvzsjf6jupmehlh9fkm35lvwq4wtg2kgxv3ccqgeqs2c",
+    protocolSettingsPolicyId:
+      "20df7f229b5828493a9703bcdff72a6db8d3ec702ae5a15641991c60",
+    protocolSettingsTxHash:
+      "63d9bc51165f83c6fb31c46d91f955bdddccabc1d4ed7cee0479572426b253f8",
   },
 };
 

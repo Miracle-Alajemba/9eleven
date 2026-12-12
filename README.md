@@ -36,13 +36,19 @@ Self-custody holders and DeFi/DAO treasuries face two catastrophic, asymmetric r
 
 ---
 
-## Preprod Deployment (Script Addresses & Policy IDs)
+## Preprod Deployment (Script Addresses, Policy IDs & Live Transactions)
 
-| Validator | Role | Script Hash / Policy ID | Preprod Address |
-|---|---|---|---|
-| `recovery_vesting.spend` | `ContractsLibrary` Linear Vesting (unparameterized) | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` | `addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq` |
-| `emergency_vault.{mint,spend}` | One-shot Emergency Vault (parameterized by `seed_utxo`, `vesting_hash`) | *(Pending live Preprod deployment tx)* | *(Pending live Preprod deployment tx)* |
-| `protocol_settings.{mint,spend}` | `ContractsLibrary` Settings (parameterized by `seed_utxo`, auths, delay) | Base blueprint hash `b2585d773556c96e230449cd122cd1c632dd3221a4ebe1b7246e86a3` | Derived per deployment seed UTxO |
+All three Plutus V3 validators are deployed and verified on **Cardano Preprod**:
+
+| Validator | Role | Script Hash / Policy ID | Preprod Script Address | Deployment Tx (Preprod Cardanoscan) |
+|---|---|---|---|---|
+| `emergency_vault.{mint,spend}` | One-shot Emergency Vault (`911_VAULT` NFT) | `53d5f3a745290792c3969301005f02eea9d4e3928ca8a6a4d187dd78` | `addr_test1wpfatua8g55s0ykrj6fszqzlqth2n48rj2x23f4y6xra67qx2mlzu` | [`043d213a...c5a3f4`](https://preprod.cardanoscan.io/transaction/043d213af0ed68eef2650bed3f3e5d1f684d12b6bb008a18dd6133a976c5a3f4) |
+| `protocol_settings.{mint,spend}` | `ContractsLibrary` Settings (`911_SETTINGS` NFT) | `20df7f229b5828493a9703bcdff72a6db8d3ec702ae5a15641991c60` | `addr_test1wqsd7lezndvzsjf6jupmehlh9fkm35lvwq4wtg2kgxv3ccqgeqs2c` | [`63d9bc51...b253f8`](https://preprod.cardanoscan.io/transaction/63d9bc51165f83c6fb31c46d91f955bdddccabc1d4ed7cee0479572426b253f8) |
+| `recovery_vesting.spend` | `ContractsLibrary` Linear Vesting (unparameterized) | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` | `addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq` | Permanent script address (referenced by `emergency_vault`) |
+
+- **Vault Thread-Token NFT Unit:** `53d5f3a745290792c3969301005f02eea9d4e3928ca8a6a4d187dd783931315f5641554c54`
+- **Settings Thread-Token NFT Unit:** `20df7f229b5828493a9703bcdff72a6db8d3ec702ae5a15641991c603931315f53455454494e4753`
+- **Security Threat Model & Invariants:** See [SECURITY.md](./SECURITY.md) and [spec/9eleven.md](./spec/9eleven.md).
 
 ---
 
