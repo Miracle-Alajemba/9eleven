@@ -100,19 +100,19 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
   }, []);
 
   return (
-    <div ref={rootRef} className="relative space-y-24 pb-16">
+    <div ref={rootRef} className="relative isolate space-y-24 pb-16">
       {/* Subtle GSAP-Driven Ambient Moving Lights */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
-        <div className="ambient-orb-1 absolute -top-24 left-[12%] h-[360px] w-[360px] rounded-full bg-red-500/12 blur-[110px] dark:bg-red-500/18" />
-        <div className="ambient-orb-2 absolute top-[18%] right-[8%] h-[400px] w-[400px] rounded-full bg-sky-500/12 blur-[120px] dark:bg-blue-600/18" />
-        <div className="ambient-orb-3 absolute bottom-[10%] left-[35%] h-[320px] w-[320px] rounded-full bg-emerald-500/10 blur-[110px] dark:bg-emerald-500/14" />
+        <div className="ambient-orb-1 absolute -top-24 left-[12%] h-[380px] w-[380px] rounded-full bg-red-500/15 blur-[110px] dark:bg-red-500/22" />
+        <div className="ambient-orb-2 absolute top-[18%] right-[8%] h-[420px] w-[420px] rounded-full bg-sky-500/15 blur-[120px] dark:bg-blue-600/22" />
+        <div className="ambient-orb-3 absolute bottom-[10%] left-[35%] h-[340px] w-[340px] rounded-full bg-emerald-500/12 blur-[110px] dark:bg-emerald-500/16" />
       </div>
 
       {/* 1. HERO: Explains 9eleven in under 10 seconds */}
-      <section className="grid items-center gap-10 pt-4 lg:grid-cols-12">
+      <section className="relative z-10 grid items-center gap-10 pt-4 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-7">
           <div className="hero-stagger inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-2xs dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
