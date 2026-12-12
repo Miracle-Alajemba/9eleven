@@ -311,7 +311,7 @@ export function App() {
               className="flex shrink-0 items-center gap-2 text-left"
             >
               <NineElevenLogo size={26} />
-              <span className="font-display text-[16px] font-extrabold tracking-[-0.04em] text-slate-900 sm:text-[17px] dark:text-white">
+              <span className="text-[16px] font-bold tracking-[-0.04em] text-slate-900 sm:text-[17px] dark:text-white">
                 9eleven
               </span>
             </button>
