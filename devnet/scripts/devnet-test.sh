@@ -15,6 +15,8 @@
 # Invoked via `sh scripts/devnet-test.sh` (no exec bit; see the interface
 # contract). Yaci DevKit supports Linux x64 and macOS arm64 (not Windows).
 set -eu
+export NO_PROXY="localhost,127.0.0.1,${NO_PROXY:-}"
+export no_proxy="localhost,127.0.0.1,${no_proxy:-}"
 
 API_URL="http://localhost:8080/api/v1/"
 LOG=".yaci-devnet.log"

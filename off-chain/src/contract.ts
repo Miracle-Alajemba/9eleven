@@ -733,6 +733,74 @@ export class NineElevenContract {
     );
   };
 
+  /**
+   * Initialize the on-chain `protocol_settings` UTxO (`ContractsLibrary` Settings)
+   * with a one-shot `911_SETTINGS` NFT and initial `ProtocolConfig`.
+   */
+  createProtocolSettings = async (params: {
+    minHeartbeatMs: number;
+    maxGuardians: number;
+    globalPause?: boolean;
+    applyDelayMs?: number;
+  }): Promise<{
+    built: BuiltTx;
+    seedUtxo: SeedUtxo;
+    policyId: string;
+    address: string;
+    nftUnit: string;
+  }> => {
+    const { utxos, changeAddress } = await this.builder.readPayer(this.wallet);
+    const seed = utxos[0];
+    if (!seed) throw new Error("No UTxOs found in wallet to seed protocol_settings");
+
+    const adminVkh = resolvePaymentKeyHash(changeAddress);
+    const seedUtxo: SeedUtxo = {
+      txHash: seed.txHash,
+      outputIndex: seed.outputIndex,
+    };
+    const applyDelayMs = params.applyDelayMs ?? 3_600_000;
+    const settings = this.getProtocolSettingsScripts(
+      seedUtxo,
+      adminVkh,
+      adminVkh,
+      applyDelayMs,
+    );
+
+    const configData = mConStr0([
+      params.minHeartbeatMs,
+      params.maxGuardians,
+      params.globalPause ? mConStr1([]) : mConStr0([]),
+    ]);
+    const settingsDatum = mConStr0([configData, mConStr1([]), mConStr1([])]);
+
+    const built = await this.builder.build(
+      [
+        spend.pubKey({ utxo: seed, label: "settingsSeed" }),
+        mint.plutus({
+          script: { code: settings.script, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr0([0]) },
+          assets: { [SETTINGS_NFT_NAME_HEX]: 1n },
+        }),
+        output({
+          address: settings.address,
+          value: { lovelace: 2_000_000n, [settings.nftUnit]: 1n },
+          datum: { type: "inline", data: settingsDatum },
+          label: "protocolSettings",
+        }),
+        guard.pubKey({ keyHash: adminVkh }),
+      ],
+      { payer: this.wallet },
+    );
+
+    return {
+      built,
+      seedUtxo,
+      policyId: settings.policyId,
+      address: settings.address,
+      nftUnit: settings.nftUnit,
+    };
+  };
+
   /** Find the script UTxO carrying an inline datum from a confirmed tx. */
   getScriptUtxo = async (txHash: string): Promise<UTxO | undefined> => {
     const utxos = await this.provider.fetchUTxOs(txHash);
