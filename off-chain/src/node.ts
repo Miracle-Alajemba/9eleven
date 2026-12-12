@@ -4,6 +4,7 @@ import { config as loadDotenv } from "dotenv";
 import {
   BlockfrostProvider,
   customNetwork,
+  KoiosProvider,
   MeshWallet,
   NetworkInput,
   YaciProvider,
@@ -17,11 +18,12 @@ export type Network = keyof typeof NETWORK_IDS;
 const demeterUrl = (network: Network, apiKey: string) =>
   `https://${apiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`;
 
-export type ChainProvider = BlockfrostProvider | YaciProvider;
+export type ChainProvider = BlockfrostProvider | KoiosProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; keyOrUrl: string };
+  | { kind: "blockfrost"; keyOrUrl: string }
+  | { kind: "koios"; network: "preview" | "preprod" | "api" };
 
 export type NineElevenEnv = {
   network: Network;
@@ -67,10 +69,13 @@ export function loadEnv(
     } else if (blockfrostKey) {
       provider = { kind: "blockfrost", keyOrUrl: blockfrostKey };
     } else {
-      missing.push(
-        "DEMETER_API_KEY or BLOCKFROST_API_KEY (or start local devnet: INDEXER_URL)",
-      );
-      provider = { kind: "blockfrost", keyOrUrl: "" };
+      const koiosNet =
+        network === "mainnet"
+          ? "api"
+          : network === "preview"
+            ? "preview"
+            : "preprod";
+      provider = { kind: "koios", network: koiosNet };
     }
   }
 
@@ -93,6 +98,9 @@ export function createProvider(config: ProviderConfig): ChainProvider {
     return config.adminUrl
       ? new YaciProvider(config.url, config.adminUrl)
       : new YaciProvider(config.url);
+  }
+  if (config.kind === "koios") {
+    return new KoiosProvider(config.network);
   }
   return new BlockfrostProvider(config.keyOrUrl);
 }
