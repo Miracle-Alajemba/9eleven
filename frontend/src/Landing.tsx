@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
@@ -18,7 +18,14 @@ type LandingProps = {
 
 export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const glintRef = useRef<HTMLDivElement>(null);
+  const badgeRef = useRef<HTMLSpanElement>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const floatTweenRef = useRef<gsap.core.Tween | null>(null);
+
   const [heroFrozen, setHeroFrozen] = useState(false);
+  const [displayBalance, setDisplayBalance] = useState("25,000.00");
 
   useEffect(() => {
     const prefersReduced = window.matchMedia(
@@ -37,13 +44,56 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
       });
 
       gsap.from(".hero-card", {
-        y: 24,
+        y: 28,
         opacity: 0,
-        duration: 0.8,
-        delay: 0.16,
+        scale: 0.97,
+        duration: 0.85,
+        delay: 0.14,
         ease: "power3.out",
         clearProps: "transform",
       });
+
+      // Smooth ADA balance roll-up
+      const counter = { val: 0 };
+      gsap.to(counter, {
+        val: 25000,
+        duration: 1.4,
+        delay: 0.2,
+        ease: "power3.out",
+        onUpdate: () => {
+          setDisplayBalance(
+            counter.val.toLocaleString("en-US", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }),
+          );
+        },
+      });
+
+      // Subtle idle float on the vault card
+      if (cardRef.current) {
+        floatTweenRef.current = gsap.to(cardRef.current, {
+          y: -6,
+          duration: 3.2,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+          delay: 1.1,
+        });
+      }
+
+      // Razor-thin top security scan beam
+      gsap.fromTo(
+        ".vault-scan-beam",
+        { xPercent: -120 },
+        {
+          xPercent: 220,
+          duration: 3.6,
+          repeat: -1,
+          repeatDelay: 1.8,
+          ease: "power2.inOut",
+        },
+      );
 
       gsap.utils.toArray<HTMLElement>(".reveal-section").forEach((el) => {
         gsap.from(el, {
@@ -93,6 +143,86 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
 
     return () => ctx.revert();
   }, []);
+
+  const handleCardMove = (e: MouseEvent<HTMLDivElement>) => {
+    if (!cardRef.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    floatTweenRef.current?.pause();
+
+    const rect = cardRef.current.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const rotY = (px - 0.5) * 9;
+    const rotX = (0.5 - py) * 9;
+
+    gsap.to(cardRef.current, {
+      rotateX: rotX,
+      rotateY: rotY,
+      duration: 0.4,
+      ease: "power2.out",
+      transformPerspective: 900,
+    });
+
+    if (glintRef.current) {
+      gsap.to(glintRef.current, {
+        opacity: 1,
+        x: e.clientX - rect.left - 120,
+        y: e.clientY - rect.top - 120,
+        duration: 0.35,
+        ease: "power2.out",
+      });
+    }
+  };
+
+  const handleCardLeave = () => {
+    if (!cardRef.current) return;
+    gsap.to(cardRef.current, {
+      rotateX: 0,
+      rotateY: 0,
+      duration: 0.65,
+      ease: "elastic.out(1, 0.55)",
+      onComplete: () => {
+        floatTweenRef.current?.resume();
+      },
+    });
+    if (glintRef.current) {
+      gsap.to(glintRef.current, { opacity: 0, duration: 0.35 });
+    }
+  };
+
+  const handleToggleFreeze = () => {
+    const next = !heroFrozen;
+    setHeroFrozen(next);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    if (cardRef.current) {
+      gsap.fromTo(
+        cardRef.current,
+        { scale: 0.975 },
+        { scale: 1, duration: 0.45, ease: "back.out(2.2)" },
+      );
+    }
+    if (badgeRef.current) {
+      gsap.fromTo(
+        badgeRef.current,
+        { scale: 0.82, opacity: 0.6 },
+        { scale: 1, opacity: 1, duration: 0.4, ease: "back.out(2.5)" },
+      );
+    }
+    if (rowsRef.current) {
+      gsap.fromTo(
+        rowsRef.current.children,
+        { x: next ? -6 : 6, opacity: 0.55 },
+        {
+          x: 0,
+          opacity: 1,
+          duration: 0.38,
+          stagger: 0.05,
+          ease: "power2.out",
+        },
+      );
+    }
+  };
 
   return (
     <div ref={rootRef} className="relative isolate space-y-20 pb-12 sm:space-y-24">
@@ -148,14 +278,50 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
         </div>
 
         {/* Live Interactive Circuit-Breaker Preview */}
-        <div className="hero-card min-w-0 lg:col-span-5">
-          <div className="vault-card overflow-hidden rounded-2xl">
-            <div className="p-5 sm:p-6">
+        <div
+          className="hero-card min-w-0 lg:col-span-5"
+          style={{ perspective: "900px" }}
+        >
+          <div
+            ref={cardRef}
+            onMouseMove={handleCardMove}
+            onMouseLeave={handleCardLeave}
+            className={`vault-card relative overflow-hidden rounded-2xl transition-[border-color,box-shadow] duration-300 will-change-transform ${
+              heroFrozen
+                ? "!border-red-500/45 shadow-[0_16px_44px_-16px_rgba(220,38,38,0.35)]"
+                : ""
+            }`}
+          >
+            {/* Specular cursor-following light glint */}
+            <div
+              ref={glintRef}
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-0 left-0 h-60 w-60 rounded-full opacity-0 blur-3xl ${
+                heroFrozen
+                  ? "bg-red-500/20 dark:bg-red-500/25"
+                  : "bg-sky-400/15 dark:bg-emerald-400/18"
+              }`}
+            />
+
+            {/* Razor-thin animated top security scan beam */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] overflow-hidden"
+            >
+              <div
+                className={`vault-scan-beam h-full w-1/2 bg-gradient-to-r from-transparent via-current to-transparent ${
+                  heroFrozen ? "text-red-500" : "text-emerald-400"
+                }`}
+              />
+            </div>
+
+            <div className="relative z-10 p-5 sm:p-6">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs text-slate-400">
                   911_VAULT · PREPROD
                 </span>
                 <span
+                  ref={badgeRef}
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                     heroFrozen
                       ? "bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-500/30"
@@ -177,11 +343,14 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
               </div>
 
               <div className="mt-4 font-mono text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
-                25,000.00{" "}
+                {displayBalance}{" "}
                 <span className="text-sm font-medium text-slate-400">ADA</span>
               </div>
 
-              <div className="mt-4 space-y-2 rounded-xl bg-slate-50 p-3.5 text-xs dark:bg-white/[0.03]">
+              <div
+                ref={rowsRef}
+                className="mt-4 space-y-2 rounded-xl bg-slate-50/90 p-3.5 text-xs dark:bg-white/[0.03]"
+              >
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                   <span>Withdrawals</span>
                   <span
@@ -209,18 +378,18 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:px-6 dark:border-white/10 dark:bg-white/[0.02]">
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:px-6 dark:border-white/10 dark:bg-white/[0.02]">
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 {heroFrozen
                   ? "Withdrawals halted. 0 ADA left the vault."
                   : "Test the 1-of-N emergency brake:"}
               </span>
               <button
-                onClick={() => setHeroFrozen((f) => !f)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                onClick={handleToggleFreeze}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
                   heroFrozen
                     ? "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-white/15 dark:bg-white/10 dark:text-white"
-                    : "bg-[#DC2626] text-white hover:bg-red-700"
+                    : "bg-[#DC2626] text-white shadow-xs hover:bg-red-700"
                 }`}
               >
                 {heroFrozen ? "Reset" : "Freeze Vault"}
