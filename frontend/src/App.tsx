@@ -1,11 +1,14 @@
 import { type MouseEvent, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import {
+  ArrowDownLeft,
   ArrowUpRight,
   Check,
   Clock,
+  Copy,
   Lock,
   Moon,
+  Plus,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
@@ -64,7 +67,17 @@ export function NineElevenLogo({ size = 28 }: { size?: number }) {
   );
 }
 
+type VaultEvent = {
+  id: string;
+  time: string;
+  redeemer: string;
+  summary: string;
+  tone: "ok" | "warn" | "alert";
+};
+
 type VaultState = {
+  id: string;
+  name: string;
   balanceLovelace: bigint;
   status: "Active" | "Frozen" | "Rescued";
   lastHeartbeatMs: number;
@@ -74,24 +87,46 @@ type VaultState = {
   vestingDurationMs: number;
   rescuedAtMs: number | null;
   claimedLovelace: bigint;
+  events: VaultEvent[];
 };
 
-function createInitialVault(): VaultState {
-  return {
-    balanceLovelace: 25_000_000_000n,
-    status: "Active",
-    lastHeartbeatMs: Date.now(),
-    heartbeatIntervalMs: 180_000,
-    guardians: [
-      { id: "g1", name: "Alpha", role: "Security Lead", signed: false },
-      { id: "g2", name: "Beta", role: "Treasury Ops", signed: false },
-      { id: "g3", name: "Gamma", role: "External Auditor", signed: false },
-    ],
-    threshold: 2,
-    vestingDurationMs: 45_000,
-    rescuedAtMs: null,
-    claimedLovelace: 0n,
-  };
+function nowClock(): string {
+  return new Date().toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+function createInitialVaults(): VaultState[] {
+  return [
+    {
+      id: "vault-1",
+      name: "DAO Operations Treasury",
+      balanceLovelace: 25_000_000_000n,
+      status: "Active",
+      lastHeartbeatMs: Date.now(),
+      heartbeatIntervalMs: 180_000,
+      guardians: [
+        { id: "g1", name: "Alpha", role: "Security Lead", signed: false },
+        { id: "g2", name: "Beta", role: "Treasury Ops", signed: false },
+        { id: "g3", name: "Gamma", role: "External Auditor", signed: false },
+      ],
+      threshold: 2,
+      vestingDurationMs: 45_000,
+      rescuedAtMs: null,
+      claimedLovelace: 0n,
+      events: [
+        {
+          id: "e0",
+          time: nowClock(),
+          redeemer: "CreateVault",
+          summary: "Minted 1x 911_VAULT NFT · Locked 25,000.00 ADA (2-of-3)",
+          tone: "ok",
+        },
+      ],
+    },
+  ];
 }
 
 export function App() {
@@ -115,9 +150,31 @@ export function App() {
   const [connectedWallet, setConnectedWallet] =
     useState<ConnectedWallet | null>(null);
 
-  const [vault, setVault] = useState<VaultState>(createInitialVault);
+  const [vaults, setVaults] = useState<VaultState[]>(createInitialVaults);
+  const [selectedVaultId, setSelectedVaultId] = useState("vault-1");
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newVaultName, setNewVaultName] = useState("Founder Cold Reserve");
+  const [newVaultAda, setNewVaultAda] = useState("10000");
+  const [newVaultThreshold, setNewVaultThreshold] = useState<2 | 3>(2);
+  const [withdrawInput, setWithdrawInput] = useState("1000");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [notice, setNotice] = useState<string | null>(null);
+
+  const vault =
+    vaults.find((v) => v.id === selectedVaultId) ?? vaults[0];
+
+  const updateCurrentVault = (updater: (v: VaultState) => VaultState) => {
+    setVaults((list) =>
+      list.map((item) => (item.id === vault.id ? updater(item) : item)),
+    );
+  };
+
+  const copyValue = (key: string, text: string) => {
+    void navigator.clipboard?.writeText(text);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey((c) => (c === key ? null : c)), 1800);
+  };
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
@@ -243,22 +300,105 @@ export function App() {
   };
 
   const handleCheckIn = () => {
-    setVault((v) => ({ ...v, lastHeartbeatMs: Date.now() }));
+    updateCurrentVault((v) => ({
+      ...v,
+      lastHeartbeatMs: Date.now(),
+      events: [
+        {
+          id: `${Date.now()}`,
+          time: nowClock(),
+          redeemer: "Heartbeat",
+          summary: "Owner liveness proven · Dead-Man's Switch reset",
+          tone: "ok",
+        },
+        ...v.events.slice(0, 5),
+      ],
+    }));
     flash("Check-in recorded. Dead-Man's Switch timer reset.");
   };
 
+  const handleTopUp = (ada: number) => {
+    if (vault.status !== "Active") return;
+    const addLovelace = BigInt(ada) * 1_000_000n;
+    updateCurrentVault((v) => ({
+      ...v,
+      balanceLovelace: v.balanceLovelace + addLovelace,
+      lastHeartbeatMs: Date.now(),
+      events: [
+        {
+          id: `${Date.now()}`,
+          time: nowClock(),
+          redeemer: "Heartbeat (+TopUp)",
+          summary: `Deposited +${ada.toLocaleString()} ADA · Timer refreshed`,
+          tone: "ok",
+        },
+        ...v.events.slice(0, 5),
+      ],
+    }));
+    flash(`Topped up +${ada.toLocaleString()} ADA into ${vault.name}.`);
+  };
+
+  const handleWithdraw = () => {
+    if (vault.status !== "Active") return;
+    const ada = Math.floor(Number(withdrawInput));
+    if (!Number.isFinite(ada) || ada <= 0) return;
+    const lovelace = BigInt(ada) * 1_000_000n;
+    if (vault.balanceLovelace - lovelace < 2_000_000n) {
+      flash("Must leave at least 2.00 ADA in the vault UTxO.");
+      return;
+    }
+    updateCurrentVault((v) => ({
+      ...v,
+      balanceLovelace: v.balanceLovelace - lovelace,
+      events: [
+        {
+          id: `${Date.now()}`,
+          time: nowClock(),
+          redeemer: "Withdraw",
+          summary: `Owner withdrew ${ada.toLocaleString()} ADA while Active`,
+          tone: "ok",
+        },
+        ...v.events.slice(0, 5),
+      ],
+    }));
+    flash(`Withdrew ${ada.toLocaleString()} ADA.`);
+  };
+
   const handleFreeze = () => {
-    setVault((v) => ({ ...v, status: "Frozen" }));
+    updateCurrentVault((v) => ({
+      ...v,
+      status: "Frozen",
+      events: [
+        {
+          id: `${Date.now()}`,
+          time: nowClock(),
+          redeemer: "Trigger911Freeze",
+          summary: "1-of-N circuit-breaker engaged · 100% balance locked",
+          tone: "alert",
+        },
+        ...v.events.slice(0, 5),
+      ],
+    }));
     flash("Vault frozen. Withdrawals halted and 100% of ADA remains locked.");
   };
 
   const handleUnfreeze = () => {
     if (signedCount < vault.threshold) return;
-    setVault((v) => ({
+    updateCurrentVault((v) => ({
       ...v,
       status: "Active",
       lastHeartbeatMs: Date.now(),
       guardians: v.guardians.map((g) => ({ ...g, signed: false })),
+      events: [
+        {
+          id: `${Date.now()}`,
+          time: nowClock(),
+          redeemer: "Unfreeze",
+          summary: `Owner + ${signedCount} guardians restored Active custody`,
+          tone: "ok",
+        },
+        ...v.events.slice(0, 5),
+      ],
     }));
     flash("Vault unfrozen with guardian quorum.");
   };
@@ -268,10 +408,20 @@ export function App() {
       (vault.status === "Frozen" && signedCount >= vault.threshold) ||
       (heartbeatExpired && signedCount >= 1);
     if (!canRescue) return;
-    setVault((v) => ({
+    updateCurrentVault((v) => ({
       ...v,
       status: "Rescued",
       rescuedAtMs: Date.now(),
+      events: [
+        {
+          id: `${Date.now()}`,
+          time: nowClock(),
+          redeemer: "ExecuteRescue",
+          summary: `NFT burned · ${formatAda(v.balanceLovelace)} ADA sent to recovery_vesting`,
+          tone: "warn",
+        },
+        ...v.events.slice(0, 5),
+      ],
     }));
     flash("Funds routed into ContractsLibrary linear vesting.");
   };
@@ -279,11 +429,65 @@ export function App() {
   const handleClaim = () => {
     const claimable = vestedLovelace - vault.claimedLovelace;
     if (claimable <= 0n) return;
-    setVault((v) => ({
+    updateCurrentVault((v) => ({
       ...v,
       claimedLovelace: v.claimedLovelace + claimable,
+      events: [
+        {
+          id: `${Date.now()}`,
+          time: nowClock(),
+          redeemer: "Vesting.Claim",
+          summary: `Beneficiary claimed ${formatAda(claimable)} ADA`,
+          tone: "ok",
+        },
+        ...v.events.slice(0, 5),
+      ],
     }));
     flash(`Claimed ${formatAda(claimable)} ADA.`);
+  };
+
+  const handleCreateVault = () => {
+    const ada = Math.max(10, Math.floor(Number(newVaultAda) || 10_000));
+    const id = `vault-${Date.now()}`;
+    const guardians =
+      newVaultThreshold === 3
+        ? [
+            { id: "g1", name: "Alpha", role: "Security Lead", signed: false },
+            { id: "g2", name: "Beta", role: "Treasury Ops", signed: false },
+            { id: "g3", name: "Gamma", role: "External Auditor", signed: false },
+            { id: "g4", name: "Delta", role: "Legal Counsel", signed: false },
+          ]
+        : [
+            { id: "g1", name: "Alpha", role: "Security Lead", signed: false },
+            { id: "g2", name: "Beta", role: "Treasury Ops", signed: false },
+            { id: "g3", name: "Gamma", role: "External Auditor", signed: false },
+          ];
+    const created: VaultState = {
+      id,
+      name: newVaultName.trim() || "Emergency Vault",
+      balanceLovelace: BigInt(ada) * 1_000_000n,
+      status: "Active",
+      lastHeartbeatMs: Date.now(),
+      heartbeatIntervalMs: 180_000,
+      guardians,
+      threshold: newVaultThreshold,
+      vestingDurationMs: 45_000,
+      rescuedAtMs: null,
+      claimedLovelace: 0n,
+      events: [
+        {
+          id: `${Date.now()}`,
+          time: nowClock(),
+          redeemer: "CreateVault",
+          summary: `Minted 1x 911_VAULT NFT · Locked ${ada.toLocaleString()}.00 ADA (${newVaultThreshold}-of-${guardians.length})`,
+          tone: "ok",
+        },
+      ],
+    };
+    setVaults((prev) => [...prev, created]);
+    setSelectedVaultId(id);
+    setShowCreateModal(false);
+    flash(`Created "${created.name}" with ${ada.toLocaleString()} ADA.`);
   };
 
   const handleConnect = async (id: string) => {
@@ -458,7 +662,7 @@ export function App() {
           />
         ) : tab === "vault" ? (
           <>
-            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-bold tracking-[-0.03em] text-slate-900 sm:text-3xl dark:text-white">
                   Emergency Custody Vault
@@ -469,19 +673,58 @@ export function App() {
                 </p>
               </div>
 
-              {vault.status !== "Active" && (
+              <div className="flex flex-wrap items-center gap-2">
+                {vault.status !== "Active" && (
+                  <button
+                    onClick={() => {
+                      const fresh = createInitialVaults();
+                      setVaults(fresh);
+                      setSelectedVaultId(fresh[0].id);
+                      flash("Demo vault reset to Active.");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset
+                  </button>
+                )}
                 <button
-                  onClick={() => {
-                    setVault(createInitialVault());
-                    flash("Demo vault reset to Active.");
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white"
+                  onClick={() => setShowCreateModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Demo
+                  <Plus className="h-3.5 w-3.5" />
+                  New Vault
                 </button>
-              )}
+              </div>
             </div>
+
+            {/* Multi-Vault Switcher Pills */}
+            {vaults.length > 1 && (
+              <div className="mb-5 flex flex-wrap items-center gap-2">
+                {vaults.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => setSelectedVaultId(item.id)}
+                    className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                      item.id === vault.id
+                        ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-950"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        item.status === "Active"
+                          ? "bg-emerald-500"
+                          : item.status === "Frozen"
+                            ? "bg-red-500"
+                            : "bg-amber-400"
+                      }`}
+                    />
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="grid gap-6 lg:grid-cols-12">
               {/* Primary Vault Surface */}
@@ -527,12 +770,12 @@ export function App() {
                   </div>
 
                   {vault.status === "Active" && (
-                    <div className="mt-7 space-y-6">
+                    <div className="mt-7 space-y-4">
                       <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0">
                             <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                              Dead-Man&apos;s Switch
+                              Dead-Man&apos;s Switch · {vault.name}
                             </div>
                             <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                               Check in periodically to keep custody active.
@@ -559,6 +802,35 @@ export function App() {
                           />
                         </div>
                       </div>
+
+                      {/* Owner Withdraw & Top-Up Controls (Active only) */}
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white p-2.5 dark:border-white/10 dark:bg-white/[0.02]">
+                          <input
+                            type="number"
+                            min={1}
+                            value={withdrawInput}
+                            onChange={(e) => setWithdrawInput(e.target.value)}
+                            aria-label="Withdraw ADA amount"
+                            className="w-full min-w-0 bg-transparent px-2 font-mono text-xs text-slate-900 focus:outline-none dark:text-white"
+                          />
+                          <button
+                            onClick={handleWithdraw}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-100 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                          >
+                            <ArrowDownLeft className="h-3.5 w-3.5" />
+                            Withdraw
+                          </button>
+                        </div>
+
+                        <button
+                          onClick={() => handleTopUp(1000)}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/15 dark:text-emerald-300"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Top Up +1,000 ADA
+                        </button>
+                      </div>
                     </div>
                   )}
 
@@ -576,7 +848,7 @@ export function App() {
                           <button
                             key={g.id}
                             onClick={() =>
-                              setVault((v) => ({
+                              updateCurrentVault((v) => ({
                                 ...v,
                                 guardians: v.guardians.map((item, idx) =>
                                   idx === i
@@ -625,7 +897,7 @@ export function App() {
                           className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
                         >
                           <Unlock className="h-4 w-4" />
-                          Unfreeze vault ({signedCount}/2)
+                          Unfreeze vault ({signedCount}/{vault.threshold})
                         </button>
 
                         <button
@@ -634,7 +906,7 @@ export function App() {
                           className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
                         >
                           <Lock className="h-4 w-4" />
-                          Rescue to vesting ({signedCount}/2)
+                          Rescue to vesting ({signedCount}/{vault.threshold})
                         </button>
                       </div>
                     </div>
@@ -753,6 +1025,46 @@ export function App() {
                       </li>
                     ))}
                   </ol>
+                </div>
+
+                {/* Live On-Chain Redeemer Activity Log */}
+                <div className="vault-card rounded-2xl p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      State Transitions
+                    </span>
+                    <span className="font-mono text-[11px] text-slate-400">
+                      {vault.events.length} event(s)
+                    </span>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {vault.events.map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/[0.02]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`font-mono text-[11px] font-semibold ${
+                              ev.tone === "alert"
+                                ? "text-red-600 dark:text-red-400"
+                                : ev.tone === "warn"
+                                  ? "text-amber-700 dark:text-amber-300"
+                                  : "text-emerald-700 dark:text-emerald-400"
+                            }`}
+                          >
+                            {ev.redeemer}
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-400">
+                            {ev.time}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          {ev.summary}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="vault-card rounded-2xl p-5">
@@ -880,17 +1192,53 @@ export function App() {
                   </div>
 
                   <div className="mt-4 grid gap-2 rounded-xl bg-slate-50 p-3.5 font-mono text-xs text-slate-600 dark:bg-white/[0.03] dark:text-slate-300">
-                    <div className="break-all">
-                      <span className="text-slate-400 dark:text-slate-500">
-                        Address:{" "}
-                      </span>
-                      {c.address}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 break-all">
+                        <span className="text-slate-400 dark:text-slate-500">
+                          Address:{" "}
+                        </span>
+                        {c.address}
+                      </div>
+                      <button
+                        onClick={() => copyValue(`${c.title}-addr`, c.address)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-medium text-slate-600 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white"
+                      >
+                        {copiedKey === `${c.title}-addr` ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-500" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            Copy
+                          </>
+                        )}
+                      </button>
                     </div>
-                    <div className="break-all">
-                      <span className="text-slate-400 dark:text-slate-500">
-                        Hash / Policy:{" "}
-                      </span>
-                      {c.policy}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 break-all">
+                        <span className="text-slate-400 dark:text-slate-500">
+                          Hash / Policy:{" "}
+                        </span>
+                        {c.policy}
+                      </div>
+                      <button
+                        onClick={() => copyValue(`${c.title}-hash`, c.policy)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-medium text-slate-600 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white"
+                      >
+                        {copiedKey === `${c.title}-hash` ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-500" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            Copy
+                          </>
+                        )}
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -1052,6 +1400,84 @@ export function App() {
           </div>
         </div>
       </footer>
+
+      {/* Create New Vault Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-white/10 dark:bg-[#111622]">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Create Emergency Vault
+            </h3>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Configure a one-shot 911_VAULT NFT with guardian quorum and linear
+              vesting recovery.
+            </p>
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Vault Label
+                </label>
+                <input
+                  type="text"
+                  value={newVaultName}
+                  onChange={(e) => setNewVaultName(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-900 focus:outline-none dark:border-white/15 dark:bg-slate-950 dark:text-white dark:focus:border-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Initial Deposit (ADA)
+                </label>
+                <input
+                  type="number"
+                  min={10}
+                  value={newVaultAda}
+                  onChange={(e) => setNewVaultAda(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:border-slate-900 focus:outline-none dark:border-white/15 dark:bg-slate-950 dark:text-white dark:focus:border-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Guardian Quorum
+                </label>
+                <div className="mt-1 flex gap-2">
+                  {([2, 3] as const).map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => setNewVaultThreshold(t)}
+                      className={`flex-1 rounded-lg border py-1.5 text-xs font-semibold transition ${
+                        newVaultThreshold === t
+                          ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-950"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
+                      }`}
+                    >
+                      {t === 2 ? "2-of-3 Guardians" : "3-of-4 Guardians"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setShowCreateModal(false)}
+                className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCreateVault}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+              >
+                Deploy Vault
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Preprod Key Modal */}
       {showKeyModal && (

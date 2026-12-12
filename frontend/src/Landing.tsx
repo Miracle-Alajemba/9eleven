@@ -481,6 +481,67 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
         </div>
       </section>
 
+      {/* 3.5 ON-CHAIN SECURITY GUARANTEES */}
+      <section className="reveal-section relative z-10 space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-2xl font-bold tracking-[-0.03em] text-slate-900 sm:text-3xl dark:text-white">
+            Enforced on-chain, not by policy
+          </h2>
+          <a
+            href="https://github.com/Miracle-Alajemba/9eleven/blob/main/SECURITY.md"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-mono text-xs text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+          >
+            SECURITY.md <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
+        </div>
+
+        <div className="vault-card overflow-hidden rounded-2xl">
+          <div className="divide-y divide-slate-200/80 dark:divide-white/10">
+            {[
+              {
+                threat: "Compromised owner key",
+                rule: "Any 1 guardian triggers Trigger911Freeze; Withdraw fails unconditionally while Frozen.",
+                test: "fail_withdraw_while_frozen",
+              },
+              {
+                threat: "Rogue single guardian",
+                rule: "Trigger911Freeze enforces output.lovelace >= input.lovelace and preserves the 911_VAULT NFT.",
+                test: "fail_rogue_guardian_draining_during_freeze",
+              },
+              {
+                threat: "Malicious rescue redirect",
+                rule: "ExecuteRescue requires output credential == recovery_vesting script hash with inline VestingDatum.",
+                test: "fail_rescue_to_attacker_address_instead_of_vesting",
+              },
+              {
+                threat: "Duplicate guardian quorum bypass",
+                rule: "datum_well_formed rejects duplicate keys via list.unique() before counting M-of-N signatures.",
+                test: "fail_rescue_with_duplicate_guardian_in_datum",
+              },
+            ].map((row) => (
+              <div
+                key={row.threat}
+                className="grid gap-2 px-5 py-4 sm:grid-cols-12 sm:items-center sm:gap-4 sm:px-6"
+              >
+                <div className="text-xs font-semibold text-slate-900 sm:col-span-3 dark:text-white">
+                  {row.threat}
+                </div>
+                <div className="text-xs leading-relaxed text-slate-600 sm:col-span-6 dark:text-slate-400">
+                  {row.rule}
+                </div>
+                <div className="sm:col-span-3 sm:text-right">
+                  <span className="inline-block max-w-full truncate rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                    ✓ {row.test}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* 4. VERIFIED ON PREPROD */}
       <section className="reveal-section relative z-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white/80 px-5 py-4 backdrop-blur-md sm:px-6 dark:border-white/10 dark:bg-white/[0.03]">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-slate-300">
