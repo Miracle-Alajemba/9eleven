@@ -7,7 +7,6 @@ import {
   HeartPulse,
   KeyRound,
   Lock,
-  Radio,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
@@ -204,50 +203,97 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#07090d] text-slate-100">
-      {/* Minimal Header */}
-      <header className="border-b border-slate-800/70">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/15 text-red-400">
-              <ShieldAlert className="h-4 w-4" />
-            </div>
-            <span className="font-display text-lg font-bold tracking-tight text-white">
-              9eleven
+      {/* Sleek Floating Glass Navbar */}
+      <div className="sticky top-0 z-30 px-4 pt-4">
+        <header className="mx-auto flex max-w-3xl items-center justify-between rounded-2xl border border-white/10 bg-[#0b0f17]/80 px-4 py-2.5 shadow-lg shadow-black/40 backdrop-blur-xl">
+          <a href="#" className="group flex items-center gap-2.5">
+            {/* Custom Geometric 9eleven Brand Mark */}
+            <svg
+              width="30"
+              height="30"
+              viewBox="0 0 32 32"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="shrink-0 transition-transform duration-200 group-hover:scale-105"
+              aria-hidden="true"
+            >
+              <rect
+                x="1"
+                y="1"
+                width="30"
+                height="30"
+                rx="9"
+                fill="#111622"
+                stroke="url(#nineElevenStroke)"
+                strokeWidth="1.5"
+              />
+              {/* Vault arch + emergency pulse bar */}
+              <path
+                d="M9 17.5H12.5L14.5 11.5L17.5 20.5L19.5 15H23"
+                stroke="#EF4444"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="23.5" cy="9.5" r="2" fill="#EF4444" />
+              <defs>
+                <linearGradient
+                  id="nineElevenStroke"
+                  x1="1"
+                  y1="1"
+                  x2="31"
+                  y2="31"
+                  gradientUnits="userSpaceOnUse"
+                >
+                  <stop stopColor="#EF4444" stopOpacity="0.7" />
+                  <stop offset="1" stopColor="#334155" stopOpacity="0.4" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <span className="font-display text-lg font-bold tracking-tight">
+              <span className="text-red-500">9</span>
+              <span className="text-white">eleven</span>
             </span>
-            <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400">
-              Preprod
-            </span>
-          </div>
+          </a>
 
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowKeyModal(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-1.5 text-xs text-slate-300 transition hover:border-slate-600 hover:text-white"
+              className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
             >
-              <Radio
-                className={`h-3 w-3 ${
-                  blockInfo ? "text-emerald-400" : "text-slate-500"
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  blockInfo
+                    ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                    : "bg-amber-400"
                 }`}
               />
-              {blockInfo ? `Block #${blockInfo.height}` : "Preprod Key"}
+              {blockInfo ? `Preprod #${blockInfo.height}` : "Preprod"}
             </button>
 
             {connectedWallet ? (
-              <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 font-mono text-xs text-emerald-300">
+              <span className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 font-mono text-xs text-emerald-300">
                 {connectedWallet.name}
               </span>
             ) : wallets.length > 0 ? (
               <button
                 onClick={() => void handleConnect(wallets[0].id)}
-                className="flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-slate-200"
+                className="flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-slate-200"
               >
                 <Wallet className="h-3.5 w-3.5" />
-                Connect {wallets[0].name}
+                Connect
               </button>
-            ) : null}
+            ) : (
+              <button
+                onClick={() => setShowDetails((s) => !s)}
+                className="rounded-xl bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-slate-200"
+              >
+                Contracts
+              </button>
+            )}
           </div>
-        </div>
-      </header>
+        </header>
+      </div>
 
       <main className="mx-auto max-w-3xl px-5 py-10">
         {/* Clear 1-Glance Value Proposition */}
