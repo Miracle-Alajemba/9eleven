@@ -121,23 +121,20 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
             <span className="truncate">Cardano Plutus V3 · ContractsLibrary v0.2.0</span>
           </div>
 
-          <h1 className="hero-stagger text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-slate-900 sm:text-5xl lg:text-[54px] dark:text-white">
-            Stop a treasury drain in{" "}
-            <span className="font-serif-accent font-normal italic text-[#DC2626] dark:text-red-400">
-              one block.
-            </span>
+          <h1 className="hero-stagger text-3xl font-bold leading-[1.08] tracking-[-0.03em] text-slate-900 sm:text-4xl lg:text-5xl dark:text-white">
+            The 911 emergency switch for Cardano treasuries.
           </h1>
 
           <p className="hero-stagger max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
-            Your Cardano vault&apos;s on-chain 911 switch—let any guardian{" "}
+            Freeze stolen keys in{" "}
             <strong className="text-slate-900 dark:text-white">
-              freeze a compromised key instantly
+              one block
             </strong>
-            , or recover lost funds safely through{" "}
+            . Recover lost wallets through trusted guardians into{" "}
             <strong className="text-slate-900 dark:text-white">
               linear vesting
             </strong>
-            .
+            —enforced purely on-chain with zero custodians.
           </p>
 
           <div className="hero-stagger flex flex-wrap items-center gap-3 pt-1">
