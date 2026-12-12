@@ -9,7 +9,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Sun,
   Unlock,
   Wallet,
@@ -30,87 +29,36 @@ import {
 import { Landing } from "./Landing";
 
 type Tab = "overview" | "vault" | "contracts";
-type LogoId = 1 | 2 | 3 | 4 | 5;
 
-const LOGO_OPTIONS: { id: LogoId; name: string; desc: string }[] = [
-  { id: 1, name: "1 · Vault Bars", desc: "Interlocking Swiss vault doors + red beacon" },
-  { id: 2, name: "2 · Split 9|11", desc: "Bold geometric 911 architectural monogram" },
-  { id: 3, name: "3 · Chamfered Vault", desc: "Octagonal custody frame + recessed alert core" },
-  { id: 4, name: "4 · Circuit Breaker", desc: "Mechanical breaker switch with crimson throw" },
-  { id: 5, name: "5 · Guardian Triad", desc: "3-guardian interlocking ring protecting 1 core" },
-];
-
-function LogoMark({ id, size = 28 }: { id: LogoId; size?: number }) {
-  if (id === 1) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
-        <rect width="28" height="28" rx="7" className="fill-slate-900 dark:fill-white" />
-        <rect x="6.5" y="7" width="4.5" height="14" rx="1.5" className="fill-white dark:fill-slate-950" />
-        <rect x="13" y="7" width="4.5" height="14" rx="1.5" className="fill-white/45 dark:fill-slate-950/40" />
-        <circle cx="21" cy="9.25" r="2.25" fill="#DC2626" />
-      </svg>
-    );
-  }
-  if (id === 2) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
-        <rect width="28" height="28" rx="7" className="fill-slate-900 dark:fill-white" />
-        {/* Stylized geometric 9 */}
-        <path
-          d="M7.5 11.2C7.5 9.4 8.9 8 10.7 8C12.5 8 13.9 9.4 13.9 11.2V16.8C13.9 18.6 12.5 20 10.7 20H8.8"
-          className="stroke-white dark:stroke-slate-950"
-          strokeWidth="2.3"
-          strokeLinecap="round"
-        />
-        <circle cx="10.7" cy="11.2" r="1.4" className="fill-slate-900 dark:fill-white" />
-        {/* Crisp crimson 11 twin pillars */}
-        <rect x="16.8" y="8" width="2.2" height="12" rx="1.1" fill="#DC2626" />
-        <rect x="20.6" y="8" width="2.2" height="12" rx="1.1" fill="#DC2626" />
-      </svg>
-    );
-  }
-  if (id === 3) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
-        <path
-          d="M9.5 2.5H18.5L25.5 9.5V18.5L18.5 25.5H9.5L2.5 18.5V9.5L9.5 2.5Z"
-          className="fill-slate-900 dark:fill-white"
-        />
-        <path
-          d="M11.2 7.5H16.8L20.5 11.2V16.8L16.8 20.5H11.2L7.5 16.8V11.2L11.2 7.5Z"
-          className="stroke-white/35 dark:stroke-slate-950/30"
-          strokeWidth="1.5"
-        />
-        <rect x="11.5" y="11.5" width="5" height="5" rx="1.2" fill="#DC2626" />
-      </svg>
-    );
-  }
-  if (id === 4) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
-        <rect width="28" height="28" rx="7" className="fill-slate-900 dark:fill-white" />
-        <circle cx="8.5" cy="18.5" r="2.5" className="fill-white dark:fill-slate-950" />
-        <circle cx="19.5" cy="18.5" r="2.5" className="fill-white/40 dark:fill-slate-950/35" />
-        <path
-          d="M9.8 16.6L18.5 8.5"
-          stroke="#DC2626"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-        <circle cx="19.5" cy="8.5" r="2" fill="#DC2626" />
-      </svg>
-    );
-  }
+export function NineElevenLogo({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
-      <rect width="28" height="28" rx="7" className="fill-slate-900 dark:fill-white" />
-      <path
-        d="M14 6.2L21.2 19H6.8L14 6.2Z"
-        className="stroke-white dark:stroke-slate-950"
-        strokeWidth="2"
-        strokeLinejoin="round"
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 28 28"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect
+        width="28"
+        height="28"
+        rx="7"
+        className="fill-slate-900 dark:fill-white"
       />
-      <circle cx="14" cy="15.2" r="2.5" fill="#DC2626" />
+      <path
+        d="M7.5 11.2C7.5 9.4 8.9 8 10.7 8C12.5 8 13.9 9.4 13.9 11.2V16.8C13.9 18.6 12.5 20 10.7 20H8.8"
+        className="stroke-white dark:stroke-slate-950"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+      />
+      <circle
+        cx="10.7"
+        cy="11.2"
+        r="1.4"
+        className="fill-slate-900 dark:fill-white"
+      />
+      <rect x="16.8" y="8" width="2.2" height="12" rx="1.1" fill="#DC2626" />
+      <rect x="20.6" y="8" width="2.2" height="12" rx="1.1" fill="#DC2626" />
     </svg>
   );
 }
@@ -150,11 +98,6 @@ export function App() {
     const saved = localStorage.getItem("9eleven_theme");
     return saved === "dark" ? "dark" : "light";
   });
-  const [logoId, setLogoId] = useState<LogoId>(() => {
-    const saved = Number(localStorage.getItem("9eleven_logo"));
-    return saved >= 1 && saved <= 5 ? (saved as LogoId) : 4;
-  });
-  const [showLogoPicker, setShowLogoPicker] = useState(false);
 
   const [tab, setTab] = useState<Tab>("overview");
   const [config, setConfig] = useState<PreprodConfig>(getInitialPreprodConfig);
@@ -179,10 +122,6 @@ export function App() {
     document.documentElement.classList.toggle("dark", theme === "dark");
     localStorage.setItem("9eleven_theme", theme);
   }, [theme]);
-
-  useEffect(() => {
-    localStorage.setItem("9eleven_logo", String(logoId));
-  }, [logoId]);
 
   useEffect(() => {
     setWallets(detectCip30Wallets());
@@ -321,7 +260,7 @@ export function App() {
               onClick={() => setTab("overview")}
               className="flex items-center gap-2.5 text-left"
             >
-              <LogoMark id={logoId} size={28} />
+              <NineElevenLogo size={28} />
               <span className="text-[17px] font-bold tracking-[-0.04em] text-slate-900 dark:text-white">
                 9eleven
               </span>
@@ -353,20 +292,6 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Logo Picker Toggle */}
-            <button
-              onClick={() => setShowLogoPicker((s) => !s)}
-              title="Compare 5 logo options"
-              className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition sm:inline-flex ${
-                showLogoPicker
-                  ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-950"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Logos
-            </button>
-
             {/* Light / Dark Theme Toggle */}
             <button
               onClick={() =>
@@ -426,61 +351,6 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-5xl px-6 py-10">
-        {/* 5-Logo Selection Strip (preview live in navbar + light/dark mode) */}
-        {showLogoPicker && (
-          <section className="vault-card mb-8 rounded-2xl p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Choose Your 9eleven Logo (5 Concepts)
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Click any concept to preview it live in the navbar — toggle
-                  Light/Dark mode to test both themes, then tell me your pick (1–5).
-                </p>
-              </div>
-              <button
-                onClick={() => setShowLogoPicker(false)}
-                className="text-xs font-medium text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-              >
-                Hide picker
-              </button>
-            </div>
-
-            <div className="mt-4 grid gap-3 sm:grid-cols-5">
-              {LOGO_OPTIONS.map((opt) => {
-                const selected = logoId === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    onClick={() => setLogoId(opt.id)}
-                    className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition ${
-                      selected
-                        ? "border-slate-900 bg-slate-900/5 ring-1 ring-slate-900 dark:border-white dark:bg-white/10 dark:ring-white"
-                        : "border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/25"
-                    }`}
-                  >
-                    <div className="flex w-full items-center justify-between">
-                      <LogoMark id={opt.id} size={34} />
-                      {selected && (
-                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                          Active
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-3 text-xs font-semibold text-slate-900 dark:text-white">
-                      {opt.name}
-                    </div>
-                    <div className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-                      {opt.desc}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
         {notice && (
           <div className="mb-6 flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#111622] dark:text-slate-200">
             <span>{notice}</span>
@@ -953,6 +823,22 @@ export function App() {
           </section>
         )}
       </main>
+
+      {/* Clean Institutional Footer with Brand Mark */}
+      <footer className="border-t border-slate-200/80 dark:border-white/10">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-6 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-2.5">
+            <NineElevenLogo size={20} />
+            <span className="font-semibold text-slate-800 dark:text-slate-200">
+              9eleven
+            </span>
+            <span>· Cardano Emergency Vault &amp; Guardian Custody</span>
+          </div>
+          <div className="font-mono text-[11px]">
+            Plutus V3 · ContractsLibrary v0.2.0 · Preprod
+          </div>
+        </div>
+      </footer>
 
       {/* Preprod Key Modal */}
       {showKeyModal && (
