@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
+  HeartPulse,
   KeyRound,
   Lock,
   Radio,
-  RefreshCw,
-  Shield,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Unlock,
-  Users,
   Wallet,
 } from "lucide-react";
 import {
@@ -31,52 +29,31 @@ import {
   type PreprodUtxo,
 } from "./lib/cardano";
 
-type SimulatedVault = {
-  id: string;
-  label: string;
+type VaultState = {
   balanceLovelace: bigint;
   status: "Active" | "Frozen" | "Rescued";
-  frozenAt: number | null;
   lastHeartbeatMs: number;
   heartbeatIntervalMs: number;
-  guardians: { name: string; vkh: string; signed: boolean }[];
+  guardians: { name: string; role: string; signed: boolean }[];
   threshold: number;
-  beneficiary: string;
   vestingDurationMs: number;
   rescuedAtMs: number | null;
   claimedLovelace: bigint;
 };
 
-function createInitialVault(): SimulatedVault {
-  const now = Date.now();
+function createInitialVault(): VaultState {
   return {
-    id: "911_VAULT_01",
-    label: "DAO Operations Emergency Treasury",
-    balanceLovelace: 25_000_000_000n, // 25,000 ADA
+    balanceLovelace: 25_000_000_000n,
     status: "Active",
-    frozenAt: null,
-    lastHeartbeatMs: now - 12_000,
-    heartbeatIntervalMs: 180_000, // 3 minutes for live demo countdown
+    lastHeartbeatMs: Date.now(),
+    heartbeatIntervalMs: 180_000,
     guardians: [
-      {
-        name: "Guardian Alpha (Security Lead)",
-        vkh: "22222222222222222222222222222222222222222222222222222222",
-        signed: false,
-      },
-      {
-        name: "Guardian Beta (Treasury Multisig)",
-        vkh: "33333333333333333333333333333333333333333333333333333333",
-        signed: false,
-      },
-      {
-        name: "Guardian Gamma (Independent Auditor)",
-        vkh: "44444444444444444444444444444444444444444444444444444444",
-        signed: false,
-      },
+      { name: "Alpha", role: "Security Lead", signed: false },
+      { name: "Beta", role: "Treasury Lead", signed: false },
+      { name: "Gamma", role: "Auditor", signed: false },
     ],
     threshold: 2,
-    beneficiary: "addr_test1qz...heir_recovery_wallet",
-    vestingDurationMs: 60_000, // 60s linear vesting for live demo
+    vestingDurationMs: 45_000,
     rescuedAtMs: null,
     claimedLovelace: 0n,
   };
@@ -85,95 +62,70 @@ function createInitialVault(): SimulatedVault {
 export function App() {
   const [config, setConfig] = useState<PreprodConfig>(getInitialPreprodConfig);
   const [showKeyModal, setShowKeyModal] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const [blockInfo, setBlockInfo] = useState<{
     height: number;
-    slot: number;
     epoch: number;
-    hash: string;
   } | null>(null);
   const [providerError, setProviderError] = useState<string | null>(null);
-  const [loadingChain, setLoadingChain] = useState(false);
-  const [vestingUtxos, setVestingUtxos] = useState<PreprodUtxo[]>([]);
-  const [vaultUtxos, setVaultUtxos] = useState<PreprodUtxo[]>([]);
+  const [vaultUtxoCount, setVaultUtxoCount] = useState<number | null>(null);
+  const [vestingUtxoCount, setVestingUtxoCount] = useState<number | null>(null);
 
   const [wallets, setWallets] = useState<Cip30WalletInfo[]>([]);
   const [connectedWallet, setConnectedWallet] =
     useState<ConnectedWallet | null>(null);
-  const [walletError, setWalletError] = useState<string | null>(null);
 
-  const [vault, setVault] = useState<SimulatedVault>(createInitialVault);
-  const [now, setNow] = useState<number>(Date.now());
-  const [activityLog, setActivityLog] = useState<
-    { ts: string; action: string; detail: string; kind: "ok" | "warn" | "alert" }[]
-  >([
-    {
-      ts: new Date().toLocaleTimeString(),
-      action: "CreateVault",
-      detail:
-        "Minted 1x 911_VAULT one-shot NFT & locked 25,000.00 ADA with 2-of-3 guardian quorum.",
-      kind: "ok",
-    },
-  ]);
+  const [vault, setVault] = useState<VaultState>(createInitialVault);
+  const [now, setNow] = useState(Date.now());
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     setWallets(detectCip30Wallets());
-    const timer = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(timer);
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
   }, []);
 
-  const refreshPreprod = async (cfg = config) => {
-    if (!cfg.apiKey) {
-      setBlockInfo(null);
-      setProviderError(null);
-      return;
-    }
-    setLoadingChain(true);
+  const flash = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 4000);
+  };
+
+  const syncPreprod = async (cfg = config) => {
+    if (!cfg.apiKey) return;
     setProviderError(null);
     try {
       const latest = await fetchPreprodLatestBlock(cfg);
-      setBlockInfo(latest);
-      const [vUtxos, eUtxos] = await Promise.all([
+      setBlockInfo({ height: latest.height, epoch: latest.epoch });
+      const [vUtxos, rUtxos] = await Promise.all([
+        fetchAddressUtxos(cfg, PROTOCOL_METADATA.preprodDeployment.demoVaultAddress),
         fetchAddressUtxos(
           cfg,
           PROTOCOL_METADATA.preprodDeployment.recoveryVestingAddress,
         ),
-        PROTOCOL_METADATA.preprodDeployment.demoVaultAddress
-          ? fetchAddressUtxos(
-              cfg,
-              PROTOCOL_METADATA.preprodDeployment.demoVaultAddress,
-            )
-          : Promise.resolve([]),
       ]);
-      setVestingUtxos(vUtxos);
-      setVaultUtxos(eUtxos);
+      setVaultUtxoCount(vUtxos.length);
+      setVestingUtxoCount(rUtxos.length);
     } catch (err) {
       setProviderError(
-        err instanceof Error ? err.message : "Failed to reach Preprod provider",
+        err instanceof Error ? err.message : "Could not connect to Preprod",
       );
-    } finally {
-      setLoadingChain(false);
     }
   };
 
   useEffect(() => {
-    if (config.apiKey) {
-      void refreshPreprod(config);
-    }
+    if (config.apiKey) void syncPreprod(config);
   }, []);
 
-  const heartbeatDeadline = vault.lastHeartbeatMs + vault.heartbeatIntervalMs;
-  const remainingMs = Math.max(0, heartbeatDeadline - now);
+  const remainingMs = Math.max(
+    0,
+    vault.lastHeartbeatMs + vault.heartbeatIntervalMs - now,
+  );
   const heartbeatExpired = remainingMs === 0;
   const heartbeatPct = Math.min(
     100,
-    Math.max(0, (remainingMs / vault.heartbeatIntervalMs) * 100),
+    (remainingMs / vault.heartbeatIntervalMs) * 100,
   );
-
-  const signedGuardiansCount = vault.guardians.filter((g) => g.signed).length;
-  const canRescue =
-    vault.status !== "Rescued" &&
-    ((vault.status === "Frozen" && signedGuardiansCount >= vault.threshold) ||
-      (heartbeatExpired && signedGuardiansCount >= 1));
+  const signedCount = vault.guardians.filter((g) => g.signed).length;
 
   const vestedLovelace = useMemo(() => {
     if (vault.status !== "Rescued" || !vault.rescuedAtMs) return 0n;
@@ -187,683 +139,508 @@ export function App() {
 
   const vestingPct = useMemo(() => {
     if (vault.status !== "Rescued" || !vault.rescuedAtMs) return 0;
-    const elapsed = Math.max(0, now - vault.rescuedAtMs);
-    return Math.min(100, (elapsed / vault.vestingDurationMs) * 100);
+    return Math.min(
+      100,
+      ((now - vault.rescuedAtMs) / vault.vestingDurationMs) * 100,
+    );
   }, [vault, now]);
 
-  const pushLog = (
-    action: string,
-    detail: string,
-    kind: "ok" | "warn" | "alert" = "ok",
-  ) => {
-    setActivityLog((prev) => [
-      { ts: new Date().toLocaleTimeString(), action, detail, kind },
-      ...prev.slice(0, 7),
-    ]);
+  const handleCheckIn = () => {
+    setVault((v) => ({ ...v, lastHeartbeatMs: Date.now() }));
+    flash("Heartbeat confirmed — Dead-Man's Switch timer reset.");
   };
 
-  const handleHeartbeat = () => {
-    if (vault.status !== "Active") return;
-    setVault((v) => ({
-      ...v,
-      lastHeartbeatMs: Date.now(),
-      balanceLovelace: v.balanceLovelace + 500_000_000n,
-    }));
-    pushLog(
-      "Heartbeat",
-      "Owner liveness proven on-chain. Deadline reset & +500.00 ADA topped up.",
-      "ok",
-    );
-  };
-
-  const handleTrigger911 = () => {
-    if (vault.status !== "Active") return;
-    setVault((v) => ({
-      ...v,
-      status: "Frozen",
-      frozenAt: Date.now(),
-    }));
-    pushLog(
-      "Trigger911Freeze",
-      "911 Circuit-Breaker engaged by 1-of-3 guardian! Withdrawals blocked; 100% of ADA locked.",
-      "alert",
-    );
+  const handleFreeze = () => {
+    setVault((v) => ({ ...v, status: "Frozen" }));
+    flash("911 Freeze active — all withdrawals blocked, 100% of ADA safe.");
   };
 
   const handleUnfreeze = () => {
-    if (vault.status !== "Frozen" || signedGuardiansCount < vault.threshold) {
-      return;
-    }
+    if (signedCount < vault.threshold) return;
     setVault((v) => ({
       ...v,
       status: "Active",
-      frozenAt: null,
       lastHeartbeatMs: Date.now(),
       guardians: v.guardians.map((g) => ({ ...g, signed: false })),
     }));
-    pushLog(
-      "Unfreeze",
-      `Owner + ${signedGuardiansCount}-of-${vault.guardians.length} guardians verified. Vault restored to Active.`,
-      "ok",
-    );
+    flash("Vault unfrozen with guardian approval.");
   };
 
-  const handleExecuteRescue = () => {
+  const handleRescue = () => {
+    const canRescue =
+      (vault.status === "Frozen" && signedCount >= vault.threshold) ||
+      (heartbeatExpired && signedCount >= 1);
     if (!canRescue) return;
     setVault((v) => ({
       ...v,
       status: "Rescued",
       rescuedAtMs: Date.now(),
     }));
-    pushLog(
-      "ExecuteRescue",
-      `Vault NFT burned! ${formatAda(vault.balanceLovelace)} ADA routed into ContractsLibrary recovery_vesting (linear schedule).`,
-      "warn",
-    );
+    flash("Funds moved into linear recovery vesting — no instant drain possible.");
   };
 
-  const handleClaimVested = () => {
+  const handleClaim = () => {
     const claimable = vestedLovelace - vault.claimedLovelace;
     if (claimable <= 0n) return;
     setVault((v) => ({
       ...v,
       claimedLovelace: v.claimedLovelace + claimable,
     }));
-    pushLog(
-      "Vesting.Claim",
-      `Beneficiary claimed ${formatAda(claimable)} ADA from ContractsLibrary linear_vesting.`,
-      "ok",
-    );
+    flash(`Claimed ${formatAda(claimable)} ADA from linear vesting.`);
   };
 
-  const handleConnectWallet = async (id: string) => {
-    setWalletError(null);
+  const handleConnect = async (id: string) => {
     try {
       const w = await connectCip30Wallet(id);
       setConnectedWallet(w);
-      pushLog(
-        "CIP-30 Connected",
-        `Connected ${w.name} (${w.networkId === 0 ? "Preprod/Testnet" : "Mainnet"}, ${w.utxoCount} UTxOs).`,
-        "ok",
-      );
-    } catch (err) {
-      setWalletError(
-        err instanceof Error ? err.message : "Wallet connection cancelled",
-      );
+      flash(`Connected ${w.name} wallet.`);
+    } catch {
+      // user cancelled
     }
   };
 
+  const activeStep =
+    vault.status === "Active" ? 1 : vault.status === "Frozen" ? 2 : 3;
+
   return (
     <div className="min-h-screen bg-[#07090d] text-slate-100">
-      {/* Top Emergency Status & Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#07090d]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3.5">
-          <div className="flex items-center gap-3">
-            <div className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-400">
-              <ShieldAlert className="h-5 w-5" />
+      {/* Minimal Header */}
+      <header className="border-b border-slate-800/70">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/15 text-red-400">
+              <ShieldAlert className="h-4 w-4" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-display text-lg font-bold tracking-tight text-white">
-                  9eleven
-                </span>
-                <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-emerald-400">
-                  Cardano Preprod
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                DeFi Emergency Vault, Circuit-Breaker &amp; Guardian Recovery
-              </p>
-            </div>
+            <span className="font-display text-lg font-bold tracking-tight text-white">
+              9eleven
+            </span>
+            <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400">
+              Preprod
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Preprod Provider Status Pill */}
+          <div className="flex items-center gap-2">
             <button
               onClick={() => setShowKeyModal(true)}
-              className="flex items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500"
+              className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-1.5 text-xs text-slate-300 transition hover:border-slate-600 hover:text-white"
             >
               <Radio
-                className={`h-3.5 w-3.5 ${
-                  blockInfo
-                    ? "text-emerald-400"
-                    : providerError
-                      ? "text-red-400"
-                      : "text-amber-400"
+                className={`h-3 w-3 ${
+                  blockInfo ? "text-emerald-400" : "text-slate-500"
                 }`}
               />
-              {blockInfo ? (
-                <span className="font-mono">
-                  Preprod #{blockInfo.height} (Epoch {blockInfo.epoch})
-                </span>
-              ) : config.apiKey ? (
-                <span>Preprod Key Set</span>
-              ) : (
-                <span>Configure Preprod Key</span>
-              )}
+              {blockInfo ? `Block #${blockInfo.height}` : "Preprod Key"}
             </button>
 
-            {/* CIP-30 Wallet Connect */}
             {connectedWallet ? (
-              <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300">
-                <Wallet className="h-3.5 w-3.5" />
-                <span>{connectedWallet.name}</span>
-                <span className="font-mono text-emerald-400/80">
-                  {shortHex(connectedWallet.changeAddressHex, 6, 4)}
-                </span>
-              </div>
-            ) : wallets.length > 0 ? (
-              <div className="flex items-center gap-1.5">
-                {wallets.slice(0, 2).map((w) => (
-                  <button
-                    key={w.id}
-                    onClick={() => handleConnectWallet(w.id)}
-                    className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-white"
-                  >
-                    <Wallet className="h-3.5 w-3.5" />
-                    Connect {w.name}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <span className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-400">
-                No CIP-30 wallet detected (interactive mode active)
+              <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 font-mono text-xs text-emerald-300">
+                {connectedWallet.name}
               </span>
-            )}
+            ) : wallets.length > 0 ? (
+              <button
+                onClick={() => void handleConnect(wallets[0].id)}
+                className="flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-slate-200"
+              >
+                <Wallet className="h-3.5 w-3.5" />
+                Connect {wallets[0].name}
+              </button>
+            ) : null}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-5 py-6">
-        {providerError && (
-          <div className="flex items-center justify-between rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-200">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-red-400" />
-              <span>Preprod provider error: {providerError}</span>
-            </div>
-            <button
-              onClick={() => setShowKeyModal(true)}
-              className="underline hover:text-white"
-            >
-              Update key
-            </button>
-          </div>
-        )}
+      <main className="mx-auto max-w-3xl px-5 py-10">
+        {/* Clear 1-Glance Value Proposition */}
+        <section className="text-center">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+            Your Cardano vault&apos;s 911 button.
+          </h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
+            Freeze your treasury in one click if a key is stolen — or let
+            trusted guardians recover it gradually if you ever lose access.
+          </p>
 
-        {walletError && (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-            {walletError}
-          </div>
-        )}
-
-        {/* Top KPI Strip */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-800/90 bg-[#0d1118] p-4">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Protected Treasury</span>
-              <Shield className="h-4 w-4 text-slate-500" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-semibold text-white">
-              {formatAda(vault.balanceLovelace)}{" "}
-              <span className="text-sm font-normal text-slate-400">ADA</span>
-            </div>
-            <p className="mt-1 font-mono text-[11px] text-slate-500">
-              NFT: 911_VAULT · Plutus V3
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-800/90 bg-[#0d1118] p-4">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Circuit-Breaker Status</span>
-              {vault.status === "Active" ? (
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              ) : vault.status === "Frozen" ? (
-                <ShieldAlert className="h-4 w-4 text-red-400" />
-              ) : (
-                <Clock className="h-4 w-4 text-amber-400" />
-              )}
-            </div>
-            <div className="mt-2 flex items-center gap-2">
+          {/* Simple 3-Step Indicator */}
+          <div className="mt-7 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-800 bg-[#0d1118] p-1.5 text-xs">
+            {[
+              { n: 1, label: "1. Active & Heartbeat" },
+              { n: 2, label: "2. 911 Freeze" },
+              { n: 3, label: "3. Safe Vesting Recovery" },
+            ].map((step) => (
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold ${
+                key={step.n}
+                className={`rounded-full px-3 py-1 font-medium transition ${
+                  activeStep === step.n
+                    ? step.n === 2
+                      ? "bg-red-500/20 text-red-300"
+                      : step.n === 3
+                        ? "bg-amber-500/20 text-amber-200"
+                        : "bg-emerald-500/20 text-emerald-300"
+                    : "text-slate-500"
+                }`}
+              >
+                {step.label}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        {/* Live Toast */}
+        {toast && (
+          <div className="mt-6 rounded-xl border border-slate-700 bg-slate-900/90 px-4 py-2.5 text-center text-xs text-slate-200">
+            {toast}
+          </div>
+        )}
+
+        {providerError && (
+          <div className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-center text-xs text-red-200">
+            {providerError}
+          </div>
+        )}
+
+        {/* Single Focused Vault Card */}
+        <section className="mt-7 rounded-2xl border border-slate-800 bg-[#0d1118] p-6 shadow-2xl sm:p-8">
+          {/* Vault Header: Balance + Status */}
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                Protected Treasury
+              </p>
+              <div className="mt-1 font-mono text-3xl font-semibold text-white sm:text-4xl">
+                {formatAda(vault.balanceLovelace)}{" "}
+                <span className="text-base font-normal text-slate-400">ADA</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                   vault.status === "Active"
                     ? "bg-emerald-500/15 text-emerald-400"
                     : vault.status === "Frozen"
                       ? "bg-red-500/15 text-red-400"
-                      : "bg-amber-500/15 text-amber-400"
+                      : "bg-amber-500/15 text-amber-300"
                 }`}
               >
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    vault.status === "Active"
-                      ? "bg-emerald-400"
-                      : vault.status === "Frozen"
-                        ? "bg-red-500"
-                        : "bg-amber-400"
-                  }`}
-                />
-                {vault.status === "Rescued"
-                  ? "Rescued -> Vesting"
-                  : vault.status}
+                {vault.status === "Active" && (
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                )}
+                {vault.status === "Frozen" && (
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                )}
+                {vault.status === "Rescued" && <Lock className="h-3.5 w-3.5" />}
+                {vault.status === "Active"
+                  ? "Vault Active"
+                  : vault.status === "Frozen"
+                    ? "911 Frozen"
+                    : "Recovering via Vesting"}
               </span>
-            </div>
-            <p className="mt-1.5 text-[11px] text-slate-500">
-              {vault.status === "Active"
-                ? "Withdrawals enabled · 1-of-N freeze armed"
-                : vault.status === "Frozen"
-                  ? "Withdrawals blocked · 100% value locked"
-                  : "NFT burned · Linear vesting active"}
-            </p>
-          </div>
 
-          <div className="rounded-xl border border-slate-800/90 bg-[#0d1118] p-4">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Dead-Man&apos;s Switch</span>
-              <Activity className="h-4 w-4 text-emerald-400" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-semibold text-white">
-              {vault.status === "Rescued"
-                ? "TRIGGERED"
-                : heartbeatExpired
-                  ? "EXPIRED"
-                  : `${Math.ceil(remainingMs / 1000)}s`}
-            </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                className={`h-full transition-all duration-300 ${
-                  heartbeatPct > 35
-                    ? "bg-emerald-500"
-                    : heartbeatPct > 15
-                      ? "bg-amber-500"
-                      : "bg-red-500"
-                }`}
-                style={{ width: `${vault.status === "Rescued" ? 0 : heartbeatPct}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-800/90 bg-[#0d1118] p-4">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Guardian Quorum</span>
-              <Users className="h-4 w-4 text-slate-500" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-semibold text-white">
-              {signedGuardiansCount} / {vault.threshold}{" "}
-              <span className="text-sm font-normal text-slate-400">
-                of {vault.guardians.length}
-              </span>
-            </div>
-            <p className="mt-1 text-[11px] text-slate-500">
-              1-of-3 to Freeze · 2-of-3 to Unfreeze / Rescue
-            </p>
-          </div>
-        </section>
-
-        {/* Main Command Center Grid */}
-        <section className="grid gap-6 lg:grid-cols-12">
-          {/* Left 7 cols: Interactive State Machine Controls */}
-          <div className="space-y-6 lg:col-span-7">
-            {/* Emergency Control Panel */}
-            <div className="rounded-2xl border border-slate-800/90 bg-[#0d1118] p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                <div>
-                  <h2 className="font-display text-lg font-semibold text-white">
-                    {vault.label}
-                  </h2>
-                  <p className="font-mono text-xs text-slate-400">
-                    Composes ContractsLibrary authorization + vesting/linear + settings
-                  </p>
-                </div>
+              {vault.status !== "Active" && (
                 <button
                   onClick={() => {
                     setVault(createInitialVault());
-                    pushLog("Reset", "Reset interactive vault state to Active.", "ok");
+                    flash("Demo reset to Active vault.");
                   }}
-                  className="flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:border-slate-500 hover:text-white"
+                  title="Reset demo"
+                  className="rounded-lg border border-slate-800 p-1.5 text-slate-400 hover:border-slate-600 hover:text-white"
                 >
-                  <RefreshCw className="h-3 w-3" />
-                  Reset Demo
+                  <RotateCcw className="h-3.5 w-3.5" />
                 </button>
+              )}
+            </div>
+          </div>
+
+          {/* STATE 1: ACTIVE */}
+          {vault.status === "Active" && (
+            <div className="mt-7 space-y-6">
+              {/* Simple Heartbeat Bar */}
+              <div className="rounded-xl border border-slate-800/90 bg-slate-950/60 p-4">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 text-slate-300">
+                    <HeartPulse className="h-4 w-4 text-emerald-400" />
+                    Owner Heartbeat (Dead-Man&apos;s Switch)
+                  </span>
+                  <span className="font-mono text-slate-200">
+                    {heartbeatExpired
+                      ? "Expired — Rescue Ready"
+                      : `${Math.ceil(remainingMs / 1000)}s left`}
+                  </span>
+                </div>
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${heartbeatPct}%` }}
+                  />
+                </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {/* 2 Clear Primary Actions */}
+              <div className="grid gap-3 sm:grid-cols-2">
                 <button
-                  onClick={handleHeartbeat}
-                  disabled={vault.status !== "Active"}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+                  onClick={handleCheckIn}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-5 py-3.5 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-500/25"
                 >
                   <Activity className="h-4 w-4" />
-                  Owner Heartbeat (+500 ADA)
+                  Check In (I&apos;m Safe)
                 </button>
 
                 <button
-                  onClick={handleTrigger911}
-                  disabled={vault.status !== "Active"}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-red-500/60 bg-red-600/20 px-4 py-3 text-sm font-semibold text-red-300 transition hover:bg-red-600/30 disabled:cursor-not-allowed disabled:opacity-40"
+                  onClick={handleFreeze}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-red-500"
                 >
                   <ShieldAlert className="h-4 w-4" />
-                  TRIGGER 911 FREEZE (1-of-3)
-                </button>
-
-                <button
-                  onClick={handleUnfreeze}
-                  disabled={
-                    vault.status !== "Frozen" ||
-                    signedGuardiansCount < vault.threshold
-                  }
-                  className="flex items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/15 px-4 py-3 text-sm font-semibold text-sky-300 transition hover:bg-sky-500/25 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <Unlock className="h-4 w-4" />
-                  Unfreeze (Owner + {vault.threshold} Guardians)
-                </button>
-
-                <button
-                  onClick={handleExecuteRescue}
-                  disabled={!canRescue}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-amber-500/50 bg-amber-500/20 px-4 py-3 text-sm font-semibold text-amber-200 transition hover:bg-amber-500/30 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <Lock className="h-4 w-4" />
-                  ExecuteRescue -&gt; Linear Vesting
+                  911 Freeze Vault
                 </button>
               </div>
 
-              {/* Guardian Signer Toggles */}
-              <div className="mt-6">
-                <div className="mb-2.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Guardian Signatures (Distinct VKH Verification)
-                  </span>
-                  <span className="font-mono text-xs text-slate-400">
-                    Toggle to co-sign Unfreeze / ExecuteRescue
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  {vault.guardians.map((g, idx) => (
-                    <button
-                      key={g.vkh}
-                      onClick={() =>
-                        setVault((v) => ({
-                          ...v,
-                          guardians: v.guardians.map((item, i) =>
-                            i === idx ? { ...item, signed: !item.signed } : item,
-                          ),
-                        }))
-                      }
-                      className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${
-                        g.signed
-                          ? "border-emerald-500/50 bg-emerald-500/10"
-                          : "border-slate-800 bg-slate-900/50 hover:border-slate-700"
-                      }`}
-                    >
-                      <div>
-                        <div className="text-sm font-medium text-slate-100">
-                          {g.name}
-                        </div>
-                        <div className="font-mono text-[11px] text-slate-500">
-                          vkh: {shortHex(g.vkh, 12, 8)}
-                        </div>
-                      </div>
-                      <span
-                        className={`rounded-md px-2 py-1 font-mono text-xs font-semibold ${
-                          g.signed
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : "bg-slate-800 text-slate-400"
-                        }`}
-                      >
-                        {g.signed ? "SIGNED" : "SIGN"}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* ContractsLibrary Recovery Linear Vesting Panel */}
-              {vault.status === "Rescued" && (
-                <div className="mt-6 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-display text-sm font-semibold text-amber-200">
-                        ContractsLibrary Linear Vesting Active
-                      </h3>
-                      <p className="font-mono text-[11px] text-amber-300/80">
-                        Script: {PROTOCOL_METADATA.validators.recoveryVesting.hash}
-                      </p>
-                    </div>
-                    <span className="font-mono text-sm font-semibold text-amber-200">
-                      {vestingPct.toFixed(0)}% Vested
-                    </span>
-                  </div>
-                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-900">
-                    <div
-                      className="h-full bg-amber-400 transition-all duration-300"
-                      style={{ width: `${vestingPct}%` }}
-                    />
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="font-mono text-slate-300">
-                      Vested: {formatAda(vestedLovelace)} ADA · Claimed:{" "}
-                      {formatAda(vault.claimedLovelace)} ADA
-                    </div>
-                    <button
-                      onClick={handleClaimVested}
-                      disabled={vestedLovelace <= vault.claimedLovelace}
-                      className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-300 disabled:opacity-40"
-                    >
-                      Claim Vested ADA
-                    </button>
-                  </div>
-                </div>
-              )}
+              <p className="text-center text-xs text-slate-500">
+                Any single guardian can press <strong className="text-slate-300">911 Freeze</strong> to
+                halt withdrawals instantly. Funds cannot leave during a freeze.
+              </p>
             </div>
+          )}
 
-            {/* Transaction / Event Log */}
-            <div className="rounded-2xl border border-slate-800/90 bg-[#0d1118] p-5">
-              <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-slate-400">
-                State Transition Audit Log
-              </h3>
-              <div className="mt-3 space-y-2">
-                {activityLog.map((entry, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start gap-3 rounded-lg border border-slate-800/80 bg-slate-900/40 px-3 py-2 text-xs"
-                  >
-                    <span className="font-mono text-slate-500">{entry.ts}</span>
-                    <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                        entry.kind === "alert"
-                          ? "bg-red-500/20 text-red-300"
-                          : entry.kind === "warn"
-                            ? "bg-amber-500/20 text-amber-300"
-                            : "bg-emerald-500/20 text-emerald-300"
-                      }`}
-                    >
-                      {entry.action}
-                    </span>
-                    <span className="text-slate-300">{entry.detail}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Right 5 cols: Preprod Blueprint, ContractsLibrary & Live On-Chain Inspector */}
-          <div className="space-y-6 lg:col-span-5">
-            {/* Validators & ContractsLibrary Composition */}
-            <div className="rounded-2xl border border-slate-800/90 bg-[#0d1118] p-5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-base font-semibold text-white">
-                  On-Chain Validators (Plutus V3)
-                </h3>
-                <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-300">
-                  ContractsLibrary {PROTOCOL_METADATA.contractsLibraryVersion}
-                </span>
+          {/* STATE 2: FROZEN */}
+          {vault.status === "Frozen" && (
+            <div className="mt-7 space-y-6">
+              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs leading-relaxed text-red-200">
+                <strong>Circuit-Breaker Engaged:</strong> Withdrawals are blocked
+                on-chain and 100% of funds remain locked. Select{" "}
+                <strong>2 of 3 guardians</strong> below to either restore access
+                or safely rescue funds into linear vesting.
               </div>
 
-              <div className="mt-4 space-y-3">
-                {Object.values(PROTOCOL_METADATA.validators).map((v) => (
-                  <div
-                    key={v.name}
-                    className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-emerald-400">
-                        {v.name}
-                      </span>
-                      <span className="font-mono text-[10px] text-slate-400">
-                        {v.libraryModule}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-slate-400">{v.description}</p>
-                    <div className="mt-2 font-mono text-[11px] text-slate-500">
-                      hash: {"hash" in v ? shortHex(v.hash, 14, 10) : shortHex(v.baseHash, 14, 10)}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Live Preprod UTxO Explorer */}
-            <div className="rounded-2xl border border-slate-800/90 bg-[#0d1118] p-5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-base font-semibold text-white">
-                  Live Preprod Chain Inspector
-                </h3>
-                <button
-                  onClick={() => void refreshPreprod()}
-                  disabled={!config.apiKey || loadingChain}
-                  className="flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:border-slate-500 disabled:opacity-40"
-                >
-                  <RefreshCw
-                    className={`h-3 w-3 ${loadingChain ? "animate-spin" : ""}`}
-                  />
-                  Sync
-                </button>
-              </div>
-
-              <div className="mt-3 rounded-xl border border-slate-800 bg-slate-900/50 p-3 text-xs">
-                <div className="text-slate-400">recovery_vesting Preprod Address</div>
-                <div className="mt-1 break-all font-mono text-[11px] text-slate-200">
-                  {PROTOCOL_METADATA.preprodDeployment.recoveryVestingAddress}
-                </div>
-                <a
-                  href={`https://preprod.cardanoscan.io/address/${PROTOCOL_METADATA.preprodDeployment.recoveryVestingAddress}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2 inline-flex items-center gap-1 text-[11px] text-sky-400 hover:underline"
-                >
-                  View on Preprod Cardanoscan <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-
-              {!config.apiKey ? (
-                <div className="mt-4 rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-400">
-                  <KeyRound className="mx-auto mb-2 h-5 w-5 text-slate-500" />
-                  <p>
-                    Supply a Preprod Demeter or Blockfrost API key (via{" "}
-                    <code className="text-slate-200">.env.local</code> or below) to
-                    query live Preprod UTxOs.
-                  </p>
+              {/* Compact Guardian Pills */}
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                {vault.guardians.map((g, i) => (
                   <button
-                    onClick={() => setShowKeyModal(true)}
-                    className="mt-3 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-white"
-                  >
-                    Enter Preprod Provider Key
-                  </button>
-                </div>
-              ) : (
-                <div className="mt-4 space-y-2 text-xs">
-                  <div className="flex items-center justify-between text-slate-400">
-                    <span>Live UTxOs at recovery_vesting</span>
-                    <span className="font-mono text-emerald-400">
-                      {vestingUtxos.length} UTxO(s)
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-slate-400">
-                    <span>Live UTxOs at demo emergency_vault</span>
-                    <span className="font-mono text-emerald-400">
-                      {vaultUtxos.length} UTxO(s)
-                    </span>
-                  </div>
-                  {blockInfo && (
-                    <div className="flex items-center gap-1.5 pt-2 text-[11px] text-emerald-400">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Connected to Cardano Preprod tip slot {blockInfo.slot}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* Preprod Provider Key Modal */}
-      {showKeyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-[#0d1118] p-6 shadow-2xl">
-            <h3 className="font-display text-lg font-semibold text-white">
-              Preprod Provider Configuration
-            </h3>
-            <p className="mt-1 text-xs text-slate-400">
-              Connect the frontend directly to Cardano Preprod using your Demeter
-              or Blockfrost Preprod API key.
-            </p>
-
-            <div className="mt-4 space-y-3">
-              <div className="flex gap-2">
-                {(["demeter", "blockfrost"] as const).map((m) => (
-                  <button
-                    key={m}
-                    onClick={() => setConfig((c) => ({ ...c, mode: m }))}
-                    className={`flex-1 rounded-lg border px-3 py-2 text-xs font-semibold uppercase tracking-wider ${
-                      config.mode === m
-                        ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
-                        : "border-slate-700 bg-slate-900 text-slate-400"
+                    key={g.name}
+                    onClick={() =>
+                      setVault((v) => ({
+                        ...v,
+                        guardians: v.guardians.map((item, idx) =>
+                          idx === i ? { ...item, signed: !item.signed } : item,
+                        ),
+                      }))
+                    }
+                    className={`rounded-xl border px-3.5 py-3 text-left transition ${
+                      g.signed
+                        ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-200"
+                        : "border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700"
                     }`}
                   >
-                    {m}
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold">{g.name}</span>
+                      <span className="font-mono text-[10px]">
+                        {g.signed ? "APPROVED" : "CLICK"}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-slate-400">
+                      {g.role}
+                    </div>
                   </button>
                 ))}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button
+                  onClick={handleUnfreeze}
+                  disabled={signedCount < vault.threshold}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/15 px-5 py-3.5 text-sm font-semibold text-sky-300 transition hover:bg-sky-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Unlock className="h-4 w-4" />
+                  Unfreeze Vault ({signedCount}/2)
+                </button>
+
+                <button
+                  onClick={handleRescue}
+                  disabled={signedCount < vault.threshold}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Lock className="h-4 w-4" />
+                  Rescue to Linear Vesting ({signedCount}/2)
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STATE 3: RESCUED INTO LINEAR VESTING */}
+          {vault.status === "Rescued" && (
+            <div className="mt-7 space-y-5">
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-100">
+                <strong>Safe Recovery Active:</strong> The Vault NFT was burned
+                and all funds were routed on-chain into{" "}
+                <code className="text-amber-300">ContractsLibrary</code> Linear
+                Vesting so funds release gradually instead of disappearing in one
+                block.
               </div>
 
               <div>
-                <label className="text-xs font-medium text-slate-300">
-                  {config.mode === "demeter"
-                    ? "Demeter Preprod API Key"
-                    : "Blockfrost Preprod Project ID"}
-                </label>
-                <input
-                  type="password"
-                  value={config.apiKey}
-                  onChange={(e) =>
-                    setConfig((c) => ({ ...c, apiKey: e.target.value.trim() }))
-                  }
-                  placeholder={
-                    config.mode === "demeter"
-                      ? "dmtr_blockfrost1..."
-                      : "preprod..."
-                  }
-                  className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white focus:border-emerald-500 focus:outline-none"
-                />
+                <div className="flex items-center justify-between text-xs text-slate-300">
+                  <span>Linear Vesting Progress</span>
+                  <span className="font-mono font-semibold text-amber-300">
+                    {vestingPct.toFixed(0)}% Unlocked
+                  </span>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div
+                    className="h-full bg-amber-400 transition-all duration-300"
+                    style={{ width: `${vestingPct}%` }}
+                  />
+                </div>
+                <div className="mt-2 flex justify-between font-mono text-xs text-slate-400">
+                  <span>Unlocked: {formatAda(vestedLovelace)} ADA</span>
+                  <span>Claimed: {formatAda(vault.claimedLovelace)} ADA</span>
+                </div>
+              </div>
+
+              <button
+                onClick={handleClaim}
+                disabled={vestedLovelace <= vault.claimedLovelace}
+                className="w-full rounded-xl bg-amber-400 px-5 py-3.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Claim Unlocked ADA
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Collapsible Technical & Preprod Details (Hidden by default for clarity) */}
+        <section className="mt-6">
+          <button
+            onClick={() => setShowDetails((s) => !s)}
+            className="flex w-full items-center justify-between rounded-xl border border-slate-800/80 bg-[#0d1118]/70 px-4 py-3 text-xs font-medium text-slate-400 transition hover:border-slate-700 hover:text-slate-200"
+          >
+            <span>Live Cardano Preprod Contracts &amp; Chain Details</span>
+            {showDetails ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </button>
+
+          {showDetails && (
+            <div className="mt-2 space-y-3 rounded-xl border border-slate-800 bg-[#0d1118] p-4 text-xs">
+              {[
+                {
+                  name: "emergency_vault (911_VAULT NFT)",
+                  addr: PROTOCOL_METADATA.preprodDeployment.demoVaultAddress,
+                  tx: PROTOCOL_METADATA.preprodDeployment.demoVaultTxHash,
+                },
+                {
+                  name: "protocol_settings (ContractsLibrary Settings)",
+                  addr: PROTOCOL_METADATA.preprodDeployment.protocolSettingsAddress,
+                  tx: PROTOCOL_METADATA.preprodDeployment.protocolSettingsTxHash,
+                },
+                {
+                  name: "recovery_vesting (ContractsLibrary Linear Vesting)",
+                  addr: PROTOCOL_METADATA.preprodDeployment.recoveryVestingAddress,
+                  tx: "",
+                },
+              ].map((item) => (
+                <div
+                  key={item.name}
+                  className="rounded-lg border border-slate-800/80 bg-slate-950/60 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-semibold text-emerald-400">
+                      {item.name}
+                    </span>
+                    {item.tx && (
+                      <a
+                        href={`https://preprod.cardanoscan.io/transaction/${item.tx}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-sky-400 hover:underline"
+                      >
+                        Preprod Tx <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  <div className="mt-1 break-all font-mono text-[11px] text-slate-400">
+                    {item.addr}
+                  </div>
+                </div>
+              ))}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-400">
+                {config.apiKey ? (
+                  <span>
+                    Preprod Live UTxOs — Vault: {vaultUtxoCount ?? "…"} ·
+                    Vesting: {vestingUtxoCount ?? "…"}
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1.5">
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Add a Demeter or Blockfrost Preprod key to sync live UTxOs.
+                  </span>
+                )}
+                {connectedWallet && (
+                  <span className="font-mono text-emerald-400">
+                    Wallet: {shortHex(connectedWallet.changeAddressHex, 6, 4)}
+                  </span>
+                )}
               </div>
             </div>
+          )}
+        </section>
+      </main>
 
-            <div className="mt-5 flex justify-end gap-2">
+      {/* Preprod Key Modal */}
+      {showKeyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-[#0d1118] p-5 shadow-2xl">
+            <h3 className="font-display text-base font-semibold text-white">
+              Preprod Provider Key
+            </h3>
+            <p className="mt-1 text-xs text-slate-400">
+              Connect to Cardano Preprod with a Demeter or Blockfrost key.
+            </p>
+
+            <div className="mt-4 flex gap-2">
+              {(["demeter", "blockfrost"] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setConfig((c) => ({ ...c, mode: m }))}
+                  className={`flex-1 rounded-lg border py-1.5 text-xs font-semibold uppercase ${
+                    config.mode === m
+                      ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
+                      : "border-slate-700 bg-slate-900 text-slate-400"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="password"
+              value={config.apiKey}
+              onChange={(e) =>
+                setConfig((c) => ({ ...c, apiKey: e.target.value.trim() }))
+              }
+              placeholder={
+                config.mode === "demeter" ? "dmtr_blockfrost1..." : "preprod..."
+              }
+              className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white focus:border-emerald-500 focus:outline-none"
+            />
+
+            <div className="mt-4 flex justify-end gap-2">
               <button
                 onClick={() => setShowKeyModal(false)}
-                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white"
+                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300"
               >
                 Cancel
               </button>
               <button
                 onClick={() => {
                   setShowKeyModal(false);
-                  void refreshPreprod(config);
+                  void syncPreprod(config);
                 }}
-                className="rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+                className="rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
               >
-                Save &amp; Connect Preprod
+                Connect
               </button>
             </div>
           </div>
