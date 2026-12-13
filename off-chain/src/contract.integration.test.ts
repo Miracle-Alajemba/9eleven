@@ -182,6 +182,7 @@ async function confirmed(
         expect(vestingUtxo).toBeDefined();
         const vDatum = decodeVestingDatum(vestingUtxo!.output.plutusData!);
         expect(vDatum.lovelaceTotal).toBe(12_000_000n);
+        expect(vDatum.locker).toEqual(vDatum.beneficiary);
 
         // 5. Wait 3s for 2s linear vesting to complete, then Claim 100% from recovery_vesting.
         await wait(3_500);

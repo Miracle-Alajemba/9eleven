@@ -35,7 +35,7 @@ stateDiagram-v2
     state RecoveryVesting {
         [*] --> Vesting: Locked at ContractsLibrary recovery_vesting
         Vesting --> BeneficiaryClaim: Claim (linear release over recovery_vesting_duration)
-        Vesting --> OwnerRecovery: Cancel (original owner after recovery_time)
+        Vesting --> BeneficiarySweep: Cancel (beneficiary-only after recovery_time)
     }
 ```
 
@@ -43,7 +43,7 @@ stateDiagram-v2
 
 - **1-of-N Instant Emergency Circuit-Breaker (`Trigger911Freeze`):** Any single guardian (or the owner) can freeze an `Active` vault in one transaction. On-chain validation enforces **100% value preservation** (`output.lovelace >= input.lovelace`) and NFT continuity, so a single rogue guardian can **never** steal funds — only halt outflows immediately.
 - **Dead-Man's Switch (`Heartbeat`):** The owner periodically proves liveness on-chain (and can optionally top up the vault). If the owner stops checking in past `heartbeat_interval`, recovery unlocks automatically.
-- **Anti-Rug Rescue into `ContractsLibrary` Linear Vesting (`ExecuteRescue`):** Whether triggered by Dead-Man's Switch expiry or by an M-of-N quorum of distinct guardians on a `Frozen` vault, rescued funds **cannot** be sent to an arbitrary address. The `emergency_vault` validator enforces on-chain that rescued ADA flows directly into **`recovery_vesting`** (`contracts_library/vesting/linear`) with a verified inline `VestingDatum` (`beneficiary == vault.beneficiary`, `locker == vault.owner`, `end_time == start_time + recovery_vesting_duration`).
+- **Anti-Rug Rescue into `ContractsLibrary` Linear Vesting (`ExecuteRescue`):** Whether triggered by Dead-Man's Switch expiry or by an M-of-N quorum of distinct guardians on a `Frozen` vault, rescued funds **cannot** be sent to an arbitrary address. The `emergency_vault` validator enforces on-chain that rescued ADA flows directly into **`recovery_vesting`** (`contracts_library/vesting/linear`) with a verified inline `VestingDatum` (`beneficiary == vault.beneficiary`, `locker == vault.beneficiary`, `end_time == start_time + recovery_vesting_duration`) — preventing the original or compromised owner from invoking `Cancel` after `recovery_time`.
 - **Timelocked Protocol Governance (`protocol_settings`):** Global protocol guardrails (`min_heartbeat_ms`, `max_guardians`, `global_pause`) live in an NFT-backed UTxO governed by `ContractsLibrary`'s timelocked `Propose` → `Apply` pattern.
 
 ---
@@ -74,6 +74,7 @@ All three Plutus V3 validators are deployed and verifiable on **Cardano Preprod*
 
 - **Vault Thread-Token NFT Unit:** `53d5f3a745290792c3969301005f02eea9d4e3928ca8a6a4d187dd783931315f5641554c54`
 - **Settings Thread-Token NFT Unit:** `20df7f229b5828493a9703bcdff72a6db8d3ec702ae5a15641991c603931315f53455454494e4753`
+- **Deployment Note:** `recovery_vesting` and `protocol_settings` script hashes are unchanged. The demo `emergency_vault` transaction (`043d213a...`) was deployed prior to the hardening update that sets `VestingDatum.locker == vault.beneficiary` on rescue; running `deploy-preprod` from the latest commit deploys the updated `emergency_vault` script.
 
 ---
 
@@ -81,9 +82,9 @@ All three Plutus V3 validators are deployed and verifiable on **Cardano Preprod*
 
 Full threat model and invariant-to-test mapping: **[SECURITY.md](./SECURITY.md)** | Protocol specification: **[spec/9eleven.md](./spec/9eleven.md)**
 
-- **On-chain Aiken tests (`19/19 passed`, 0 errors, 0 warnings):**
+- **On-chain Aiken tests (`21/21 passed`, 0 errors, 0 warnings):**
   - 12 happy-path tests covering `CreateVault`, `Heartbeat` (+top-up), `Withdraw`, `Trigger911Freeze`, `Unfreeze`, `ExecuteRescue` (both Dead-Man's Switch and Frozen M-of-N quorum), `CloseVault`, `recovery_vesting` `Claim` + `Cancel`, and `protocol_settings` `Mint` / `Propose` / `Apply` / `Close`.
-  - 7 adversarial `fail` tests proving resistance against withdrawing while frozen, rogue guardian draining during freeze, redirecting rescue funds to an attacker address, premature rescue before heartbeat expiry, duplicate guardian Sybil quorum bypass, extra NFT minting, and malformed `ProtocolConfig`.
+  - 9 adversarial `fail` tests proving resistance against withdrawing while frozen, rogue guardian draining during freeze, redirecting rescue funds to an attacker address, setting the original owner as vesting `locker`, original owner attempting `Cancel` after `recovery_time`, premature rescue before heartbeat expiry, duplicate guardian Sybil quorum bypass, extra NFT minting, and malformed `ProtocolConfig`.
 - **Off-chain & Live Devnet E2E tests (`just test`):**
   - Offline MeshJS unit tests verifying blueprint bundling and deterministic Preprod address/policy derivation for all 3 validators.
   - **5-transaction live Yaci DevKit E2E test** executing real Plutus V3 transactions end-to-end:

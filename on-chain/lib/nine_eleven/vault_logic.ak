@@ -234,8 +234,9 @@ pub fn validate_unfreeze(
 ///   1. The Vault NFT is burned (vault is closed permanently).
 ///   2. All rescued ADA (at least `input_lovelace - max_rescue_fee_allowance`) MUST be
 ///      sent to `vesting_script_hash` (`recovery_vesting`, powered by `ContractsLibrary`)
-///      with a valid inline `VestingDatum` matching the vault's `beneficiary`, `owner`
-///      (as `locker`), and `recovery_vesting_duration`.
+///      with a valid inline `VestingDatum` matching the vault's `beneficiary` (as both
+///      `beneficiary` and `locker`, so the original/possibly-compromised owner cannot
+///      invoke `Cancel` after `recovery_time`) and `recovery_vesting_duration`.
 pub fn validate_execute_rescue(
   vesting_script_hash: ScriptHash,
   datum: VaultDatum,
@@ -295,7 +296,7 @@ pub fn validate_execute_rescue(
 
   expect rescued_lovelace >= min_rescued
   expect v_datum.beneficiary == datum.beneficiary
-  expect v_datum.locker == datum.owner
+  expect v_datum.locker == datum.beneficiary
   expect v_datum.start_time >= now
   expect v_datum.end_time == v_datum.start_time + datum.recovery_vesting_duration
   expect v_datum.recovery_time >= v_datum.end_time + default_cancel_buffer_ms

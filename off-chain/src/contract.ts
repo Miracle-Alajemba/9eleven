@@ -617,7 +617,7 @@ export class NineElevenContract {
     const endTimeMs = startTimeMs + datum.recoveryVestingDurationMs;
     const vestingDatum: VestingDatumState = {
       beneficiary: datum.beneficiary,
-      locker: datum.owner,
+      locker: datum.beneficiary,
       lovelaceTotal: rescuedLovelace,
       startTimeMs,
       endTimeMs,

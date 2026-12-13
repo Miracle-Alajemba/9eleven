@@ -2,8 +2,9 @@
 ////
 //// When a 9eleven Emergency Vault executes a rescue (via Dead-Man's Switch or
 //// Frozen Guardian Quorum), rescued funds are locked at this validator's address
-//// so the beneficiary claims linearly over `recovery_vesting_duration` while
-//// the original owner retains the `locker` recovery right after `recovery_time`.
+//// with `beneficiary` set as both `beneficiary` and `locker` so the beneficiary
+//// claims linearly over `recovery_vesting_duration` and the original (possibly
+//// compromised) vault owner cannot invoke `Cancel` after `recovery_time`.
 
 use cardano/transaction.{OutputReference, Transaction, find_input}
 use contracts_library/vesting/linear.{validate_cancel, validate_claim}

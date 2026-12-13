@@ -162,7 +162,7 @@ test execute_rescue_dead_mans_switch_into_vesting_succeeds() {
   let v_datum =
     VestingDatum {
       beneficiary: d.beneficiary,
-      locker: d.owner,
+      locker: d.beneficiary,
       vesting: [
         VestedAsset {
           policy: ada_policy_id,
@@ -203,7 +203,7 @@ test execute_rescue_frozen_quorum_into_vesting_succeeds() {
   let v_datum =
     VestingDatum {
       beneficiary: d.beneficiary,
-      locker: d.owner,
+      locker: d.beneficiary,
       vesting: [
         VestedAsset {
           policy: ada_policy_id,
@@ -251,7 +251,7 @@ test recovery_vesting_claim_and_cancel_compose() {
   let v_datum =
     VestingDatum {
       beneficiary: VerificationKey(beneficiary_vkh),
-      locker: VerificationKey(owner_vkh),
+      locker: VerificationKey(beneficiary_vkh),
       vesting: [
         VestedAsset {
           policy: ada_policy_id,
@@ -288,10 +288,76 @@ test recovery_vesting_claim_and_cancel_compose() {
   let cancel_tx =
     Transaction {
       ..placeholder,
-      extra_signatories: [owner_vkh],
+      extra_signatories: [beneficiary_vkh],
       validity_range: interval.entirely_after(recovery),
     }
   validate_claim(v_datum, v_in, claim_tx) && validate_cancel(v_datum, cancel_tx)
+}
+
+test fail_owner_cannot_cancel_rescued_vesting_after_recovery_time() fail {
+  let start = 2_000_000
+  let end = 5_600_000
+  let recovery = end + default_cancel_buffer_ms
+  let v_datum =
+    VestingDatum {
+      beneficiary: VerificationKey(beneficiary_vkh),
+      locker: VerificationKey(beneficiary_vkh),
+      vesting: [
+        VestedAsset {
+          policy: ada_policy_id,
+          name: ada_asset_name,
+          total: 20_000_000,
+        },
+      ],
+      start_time: start,
+      end_time: end,
+      recovery_time: recovery,
+    }
+  let owner_cancel_tx =
+    Transaction {
+      ..placeholder,
+      extra_signatories: [owner_vkh],
+      validity_range: interval.entirely_after(recovery),
+    }
+  validate_cancel(v_datum, owner_cancel_tx)
+}
+
+test fail_rescue_setting_owner_as_vesting_locker() fail {
+  let d = VaultDatum { ..base_datum(), status: Frozen { frozen_at: 1_100_000 } }
+  let own_in = vault_output(20_000_000, d)
+  let now = 1_200_000
+  let rescued = 19_500_000
+  let v_datum =
+    VestingDatum {
+      beneficiary: d.beneficiary,
+      locker: d.owner, // must be rejected so owner cannot cancel after recovery_time
+      vesting: [
+        VestedAsset {
+          policy: ada_policy_id,
+          name: ada_asset_name,
+          total: rescued,
+        },
+      ],
+      start_time: now,
+      end_time: now + d.recovery_vesting_duration,
+      recovery_time: now + d.recovery_vesting_duration + default_cancel_buffer_ms,
+    }
+  let vesting_out =
+    Output {
+      address: vesting_address(),
+      value: from_lovelace(rescued),
+      datum: InlineDatum(v_datum),
+      reference_script: None,
+    }
+  let tx =
+    Transaction {
+      ..placeholder,
+      outputs: [vesting_out],
+      mint: from_asset(vault_policy, vault_nft_name, -1),
+      extra_signatories: [guardian_a, guardian_b],
+      validity_range: interval.after(now),
+    }
+  validate_execute_rescue(vesting_hash, d, 0, own_in, vault_policy, tx)
 }
 
 // ==================== ADVERSARIAL / SECURITY TESTS ============================

@@ -408,7 +408,7 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
             <div className="relative z-10 p-5 sm:p-6">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs text-slate-400">
-                  911_VAULT · PREPROD
+                  911_VAULT · SIMULATED PREVIEW
                 </span>
                 <span
                   ref={badgeRef}
@@ -471,8 +471,8 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:px-6 dark:border-white/10 dark:bg-white/[0.02]">
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 {heroFrozen
-                  ? "Withdrawals halted. 0 ADA left the vault."
-                  : "Test the 1-of-N emergency brake:"}
+                  ? "Simulated freeze: 0 ADA leaves the vault."
+                  : "Simulate the 1-of-N emergency brake:"}
               </span>
               <button
                 onClick={handleToggleFreeze}
@@ -574,13 +574,17 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
       {/* 3.5 INTERACTIVE EMERGENCY INCIDENT TIMELINE SIMULATOR */}
       <section className="reveal-section relative z-10 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+              Simulated scenario · Illustrative UI walkthrough
+            </span>
             <h2 className="text-2xl font-bold tracking-[-0.03em] text-slate-900 sm:text-3xl dark:text-white">
-              Walk through a live exploit response
+              Simulated exploit response walkthrough
             </h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Click any step or press Play to see how 9eleven stops a stolen key
-              on-chain.
+            <p className="max-w-xl text-sm text-slate-500 dark:text-slate-400">
+              An illustrative UI simulation showing how 9eleven responds to a
+              compromised key. Pressing Play animates the flow locally and does
+              not submit or verify on-chain transactions.
             </p>
           </div>
 
@@ -593,7 +597,7 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
               className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
             >
               <Play className="h-3.5 w-3.5" />
-              {simPlaying ? "Playing..." : "Play Scenario"}
+              {simPlaying ? "Simulating..." : "Play Simulation"}
             </button>
             {simStep > 0 && (
               <button
@@ -750,7 +754,7 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
                         onClick={onLaunchVault}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
                       >
-                        Try Live Vault
+                        Open Vault Workspace
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                     )}
@@ -762,15 +766,15 @@ export function Landing({ onLaunchVault, onViewContracts }: LandingProps) {
         </div>
       </section>
 
-      {/* 4. VERIFIED ON PREPROD */}
+      {/* 4. ACTUAL PREPROD DEPLOYMENT (SEPARATE FROM SIMULATIONS ABOVE) */}
       <section className="reveal-section relative z-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white/80 px-5 py-4 backdrop-blur-md sm:px-6 dark:border-white/10 dark:bg-white/[0.03]">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-slate-300">
           <span className="inline-flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            Deployed on Cardano Preprod
+            Actual Preprod Deployment
           </span>
           <span className="font-mono text-slate-500 dark:text-slate-400">
-            19 Aiken tests passing
+            21 Aiken tests passing
           </span>
           <span className="font-mono text-slate-500 dark:text-slate-400">
             5-tx Yaci DevKit E2E
